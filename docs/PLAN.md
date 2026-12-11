@@ -1,5 +1,7 @@
 # bookingapp — Plan Implementacji (MVP → SaaS → Beauty)
 
+> **DOKUMENT HISTORYCZNY (kwiecień 2026, MVP dla trenera MMA).** Od 2026-12-11 obowiązuje `docs/blueprint.md` (produkt dla salonów beauty, pierwszy salon Atelier Nouvé). Przy sprzeczności wygrywa blueprint.
+
 ## Context
 
 Nowy projekt **bookingapp** dla kolegi-trenera **Milosza Kornasiewicza** (zawodnik MMA, trener sztuk walki). Milosz potrzebuje narzędzia do bookowania treningów 1-on-1, treningów grupowych oraz prezentowania siebie i klubu **MMA Krosno** gdzie trenuje. Klienci mają móc kupować pojedyncze treningi, pakiety oraz **vouchery prezentowe** (trening na urodziny/święta itp.).

@@ -1,5 +1,7 @@
 # bookingapp — Stan projektu
 
+> **DOKUMENT HISTORYCZNY (stan z 2026-04-12).** Aktualny stan: `docs/HANDOFF.md` i `docs/backlog.md`.
+
 **Ostatnia aktualizacja:** 2026-04-12
 **Faza:** Phase 1 MVP — koniec **Tydzien 2** + **CAGE redesign**
 

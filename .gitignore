@@ -2,7 +2,8 @@ node_modules
 dist
 dist-ssr
 build
-.claude/
+.claude/*
+!.claude/agents/
 packages/*/dist
 functions/lib
 .env
