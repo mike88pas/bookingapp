@@ -9,7 +9,7 @@ Seed zrobiony: blueprint zatwierdzony przez Michała, zespół 7 agentów, nowy 
 - [ ] [M][Backend] Runtime Functions na Node 22, aktualizacja `firebase-functions` i `firebase-admin`; Stripe bez zmian — `npm run build` w `functions` zielony, emulator startuje
 - [ ] [L][Backend] Nowe typy w `packages/shared-types` (`Staff`, `Service` z `staffIds`/`variants`/`segments`/`bookingMode`, `Tenant` z `paymentMode`/`theme`/`domains`/limitami) — typecheck całego repo zielony
 - [ ] [L][Backend] `firestore.rules` oparte na ścieżce `tenants/{tid}/...` i custom claims + testy w emulatorze — anonim nie czyta rezerwacji ani klientek, brak dostępu między salonami, personel tworzy usługę
-- [ ] [M][Backend] Skrypt seed: salon `milosz-mma` na nowych ścieżkach + szkic salonu `atelier-nouve` z usługami przykładowymi — strona `/b/milosz-mma` renderuje się z emulatora
+- [ ] [M][Backend] Skrypt seed: salon `milosz-mma` na nowych ścieżkach + salon `atelier-nouve` z usługami z `docs/salon-atelier-nouve.md` (czasy i ceny tymczasowe, oznaczone), godziny 9:00–18:00 — strona `/b/milosz-mma` renderuje się z emulatora
 - [ ] [S][Stylistka QA] Przegląd modelu usług (warianty długości włosów, segmenty koloryzacji, usługi „na zapytanie") — raport bez BLOKERÓW
 - [ ] [S][Code Reviewer] Przegląd reguł i typów przed commitem zamykającym sprint — werdykt OK
 
