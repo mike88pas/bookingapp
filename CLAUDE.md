@@ -29,7 +29,10 @@ Komunikacja: **polski**.
 | F1 | Rdzeń rezerwacji: silnik terminów, funkcje, flow klientki | po F0 |
 | F2 | Panel Kingi i Agi + instalacja na telefonie | po F1 |
 | F3 | Motyw Nouvé i strona-wizytówka | po F1 (może iść równolegle z F2) |
-| F4 | SMS i e-mail, import z Booksy, przełączenie | po F2 i F3 |
+| F4 | SMS i e-mail, uruchomienie na domenie salonu | po F2 i F3 |
+| Po starcie | Import z Booksy i przełączenie linków (odłożone decyzją D5) | po F4 |
+
+Dane salonu (usługi, teksty, wygląd z ulotki, godziny): `docs/salon-atelier-nouve.md`.
 
 ## Zespół subagentów (`.claude/agents/`)
 

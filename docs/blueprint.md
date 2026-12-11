@@ -14,6 +14,12 @@ Decyzje Michała (2026-12-11):
 
 Stan bazy (zweryfikowany w kodzie): Vite 7 + React 19 + TS + Tailwind v4 + Firebase (Firestore, Functions v2, `europe-central2`), ostatni commit 2026-04-14. Do ponownego użycia: struktura typów, model dostępności per osoba, wyjątki (urlopy), trigger e-mail + Google Calendar, webhook Stripe. **Do napisania od nowa:** silnik slotów (nie wykrywa nakładania wizyt), tworzenie rezerwacji (zapis prosto z przeglądarki, brak ochrony przed podwójną rezerwacją, cena z przeglądarki), reguły Firestore (dziurawe), panel (jest tylko lista), obsługa wielu osób (UI bierze `trainers[0]`). Brak testów, ESLint, PWA i SMS.
 
+Uzupełnienia Michała (2026-12-11, po seedzie):
+- **D5** Import z Booksy odłożony — najpierw budujemy i uruchamiamy nasz system, eksport i import później. Punkty o imporcie w F0 i F4 przechodzą do etapu „po starcie".
+- **D6** Domenę kupujemy i konfigurujemy sami (DNS, hosting, poczta dla Resend).
+- **D7** Godziny 9:00–18:00; jedna myjka i jedno miejsce konsultacji — bez blokady zasobów w v1.
+- Dane salonu z ulotki: `docs/salon-atelier-nouve.md`.
+
 ## Zespół agentów (wzorzec FormaOS / Monolith)
 
 Nowe pliki w `~/bookingapp/.claude/agents/`:

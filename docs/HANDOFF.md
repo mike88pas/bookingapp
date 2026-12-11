@@ -11,11 +11,13 @@ Repo zostało przestawione z „MVP dla trenera MMA" na „produkt rezerwacji dl
 ## Pierwszy krok
 Uruchom PM Atlasa, potem zacznij Sprint 1 od testu go/no-go: wdrożenie próbnej funkcji callable na `bookingapp-dev`. Jeśli się nie uda (plan Blaze, sekrety), zatrzymaj się i zgłoś Michałowi — cała architektura opiera się na Cloud Functions.
 
+## Co wiemy o salonie
+`docs/salon-atelier-nouve.md`: usługi obu osób, teksty, adres, opis wyglądu z ulotki, godziny 9:00–18:00. Import z Booksy jest odłożony na po starcie (D5). Domeny jeszcze nie ma — kupujemy sami (D6).
+
 ## Czego nie wiemy
 - Czy funkcje kiedykolwiek zostały wdrożone (w kwietniu były blokery).
-- Co dokładnie zawiera eksport z Booksy (możliwe, że bez przyszłych wizyt).
-- Lista usług, czasy, ceny i godziny pracy salonu — dane przykładowe w seedzie są tymczasowe.
-- Jakie materiały graficzne salon ma poza ulotką (ulotka: kremowe tło, złoto-brązowe linie, kontrastowy szeryf w nagłówkach, miękki sans w treści).
+- Czasy i ceny usług, dni pracy (przyjęto pon.–pt.) — w seedzie wartości tymczasowe, oznaczone.
+- Jakie materiały graficzne salon ma poza ulotką.
 
 ## Uwagi
 - `scripts/seed-availability.mjs` jest nieśledzony przez git (pozostałość z kwietnia) — zdecyduj przy skrypcie seed w F0, czy go zastąpić.

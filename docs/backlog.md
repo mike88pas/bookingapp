@@ -14,21 +14,21 @@ Seed zrobiony: blueprint zatwierdzony przez Michała, zespół 7 agentów, nowy 
 - [ ] [S][Code Reviewer] Przegląd reguł i typów przed commitem zamykającym sprint — werdykt OK
 
 ## Czeka na Michała
-- (2026-12-11) Materiały graficzne salonu: logo, zdjęcia, fonty z projektu Canva
-- (2026-12-11) Lista usług z czasami i cenami, godziny pracy Kingi i Agi
-- (2026-12-11) Próbny eksport z Booksy (klientki, przyszłe wizyty) — przekazać poza repo
-- (2026-12-11) Domena salonu
+- (2026-12-11) Czasy i ceny usług (lista usług jest w `docs/salon-atelier-nouve.md`, bez czasów i cen); dni pracy — przyjęto 9:00–18:00 pon.–pt., sobota do potwierdzenia
+- (2026-12-11) Oryginalne pliki graficzne: logo, zdjęcia, nazwy fontów z Canvy (na start wystarcza ulotka)
+- (2026-12-11) Zakup domeny — kupujemy i konfigurujemy sami; `ateliernouve.pl`, `atelier-nouve.pl` i `ateliernouve.com` nie mają wpisów DNS (2026-12-11), więc są prawdopodobnie wolne; rekomendacja: `ateliernouve.pl`, potwierdzić u rejestratora
 - (2026-12-11) Potwierdzenie planu Blaze na `bookingapp-dev` i `bookingapp-prod`
 - (2026-12-11) Konto SMSAPI.pl i rejestracja nazwy nadawcy (koszt SMS po stronie salonu)
-- (2026-12-11) Czy w salonie jest wspólne stanowisko (jedna myjka, jeden pokój konsultacji)
 - (2026-12-11) Model rozliczenia z salonem — przed F4
-- (2026-12-11) Umowa powierzenia danych z salonem — przed importem
+
+Ustalone 2026-12-11: import z Booksy odłożony (najpierw nasz system, eksport później); jedna myjka i jedno miejsce konsultacji — bez blokady zasobów w v1.
 
 ## Następne w kolejce
 - F1: `packages/booking-core`, funkcje `createBooking` / `cancelBooking` / `rescheduleBooking`, flow klientki, test 20 równoczesnych rezerwacji
 - F2: agenda dzień / 3 dni, ręczna rezerwacja, blokady, karta klientki, edytor usług, PWA + push
 - F3: motyw „nouve", `sites/nouve` (Astro), multi-site hosting
-- F4: SMSAPI, skan przypomnień, e-maile z brandingiem salonu, import z Booksy, przełączenie
+- F4: SMSAPI, skan przypomnień, e-maile z brandingiem salonu, uruchomienie na domenie
+- Po starcie: import z Booksy (eksport + umowa powierzenia danych) i przełączenie linków
 
 ## Icebox (poza bieżącą fazą — nie ruszać)
 - Zadatki i płatności online (Stripe uśpiony do decyzji Michała)
