@@ -1,0 +1,108 @@
+# Model usług — wynik przeglądu Stylistki QA (2026-12-11)
+
+Wejście do zadań 5 (typy) i 7 (seed) Sprintu 1. Ulotka salonu wymienia 9 grup usług bez czasów i cen — rozbicie na usługi i wszystkie czasy poniżej są **tymczasowe**, do potwierdzenia przez Kingę i Agę.
+
+## Decyzje przyjęte do typów
+
+1. **Segmenty żyją na wariancie.** Każda usługa `instant` ma co najmniej jeden wariant, każdy wariant ma `segments[]` z co najmniej jednym segmentem. Czas wizyty to suma segmentów; usługa nie ma osobnego `durationMin`.
+2. **Cena może być pusta.** Na wariancie `priceGr: number | null` oraz `priceType: 'fixed' | 'from'`. `null` klientka widzi jako „cena ustalana w salonie". Cena „od" zawsze z dopiskiem „Ostateczną cenę potwierdzimy w salonie przed rozpoczęciem".
+3. **Wariant to dowolna etykieta**, nie stała lista długości włosów: `variants[{id, label, hint?, segments, priceGr, priceType}]`. Przy jednym wariancie krok wyboru wariantu znika.
+4. **Usługa „na zapytanie"** (`bookingMode: 'request'`): warianty i segmenty opcjonalne. Klientka widzi opis i dwie drogi: „Umów konsultację" (zwykła usługa `instant`) albo telefon i Instagram. Właściwą wizytę wpisuje personel w panelu z ręcznie podanym czasem.
+
+## Segmenty i zajętość
+
+- Rodzaje segmentów: `work` (osoba zajęta) i `processing` (czas działania).
+- Przerwa krótsza niż 30 min nie jest segmentem — taka usługa ma jeden segment pracy.
+- Rezerwacja online traktuje całą wizytę razem z przerwą jako zajętą.
+- Wpis z panelu koliduje tylko z segmentami `work` tej samej osoby (dwie koloryzacje „na zakładkę" to normalna praktyka). Panel ostrzega, gdy wpis wystaje poza przerwę, ale nie blokuje.
+- `DayIndex.busy[].kind`: `'work' | 'processing' | 'block'` (`block` = przerwa, urlop, blokada ręczna). `ref` to id rezerwacji lub blokady, nigdy dane klientki.
+- Wizyta z segmentami musi mieścić się w godzinach pracy w całości, łącznie z wykończeniem.
+- Wszystkie czasy są wielokrotnością 15 min — siatka 15 min wystarcza.
+
+## Warianty długości włosów
+
+- Nazwy z odniesieniem do ciała: „Krótkie — do brody", „Średnie — do ramion", „Długie — za ramiona". Czwarty próg tylko, jeśli Aga tak wycenia.
+- Gęstość nie jest osobną osią: podpowiedź przy wariancie i cena „od".
+- Wariant zmienia czas i cenę; w koloryzacji zmienia nakładanie i wykończenie, a czasu działania nie. Wyjątek: przy odroście zmienia się tylko suszenie.
+- Rezerwacja zapisuje kopię etykiety wariantu, segmentów i ceny z chwili rezerwacji. Zmiana wariantu i wydłużenie trwającej wizyty w panelu — F2.
+
+## Pola
+
+**`Service`:** `id`, `name`, `description`, `categoryId`, `order`, `active`, `staffIds[]`, `bookingMode: 'instant' | 'request'`, `variants[]`, `bufferAfterMin` (domyślnie 0, niewidoczne dla klientki), `preVisitNote?` (np. „analiza kolorystyczna bez makijażu").
+
+**Kategorie** definiowane przez salon: `id`, `name`, `order` (stała lista `mma | fitness | yoga...` się nie nadaje).
+
+**`Staff`:** `id`, `displayName`, `roleLabel`, `bio?`, `photoUrl?`, `order`, `active`. Dokument jest publicznie czytelny — e-mail logowania, telefon i token Google muszą trafić do dokumentu prywatnego.
+
+**`Tenant` (limity):** krok siatki 15, minimalne wyprzedzenie, horyzont rezerwacji, termin bezpłatnego odwołania, limit aktywnych rezerwacji na numer.
+
+**`Client`:** `name`, `phone` (znormalizowany, klucz deduplikacji), `email?`, `notes?`, `allergyNotes?` (osobno — dane o zdrowiu), `noShowCount`, `onlineBookingBlocked`, `source: 'online' | 'panel' | 'import'`.
+
+**`Booking`:** kopia nazwy usługi, etykiety wariantu, segmentów, ceny i typu ceny; `source`, `clientNote?`, `staffNote?`, `clientConfirmedAt?`.
+
+**Zbędne w wersji minimalnej:** `maxParticipants`, `giftEligible`, `requiresPreauth`, `noShowFee`, `currency` na usłudze, `trainerId`, `locationType`, `locationAddress`, `Vertical`, `tags` i `uid` na kliencie, liczniki rezerwacji.
+
+**Później (F2):** receptury koloru jako podkolekcja przy klientce (data, treść, powiązana wizyta).
+
+## Usługi do seeda
+
+Czasy w minutach, zapis segmentów: praca / działanie / praca; trzy wartości to warianty krótkie | średnie | długie. Ceny: brak w materiałach salonu, w seedzie `priceGr: null`.
+
+| Osoba | Kategoria | Usługa | Tryb | Czas |
+|---|---|---|---|---|
+| Aga | Strzyżenia | Strzyżenie damskie z modelowaniem | instant | 45 \| 60 \| 75 |
+| Aga | Strzyżenia | Podcięcie grzywki | instant | 15 |
+| Aga | Strzyżenia | Strzyżenie męskie (do potwierdzenia, czy salon je robi) | instant | 30 |
+| Aga | Koloryzacje | Farbowanie odrostu | instant | 30/45/30 \| 30/45/45 \| 30/45/60 |
+| Aga | Koloryzacje | Koloryzacja całościowa | instant | 30/45/30 \| 45/45/45 \| 60/45/60 |
+| Aga | Koloryzacje | Tonowanie / odświeżenie koloru | instant | 60 \| 75 \| 90 (jeden segment) |
+| Aga | Koloryzacje | Refleksy / balayage | instant (do potwierdzenia) | 90/30/60 \| 120/30/75 \| 150/30/90 |
+| Aga | Koloryzacje | Odświeżenie blondu (odrost z tonowaniem) | instant (do potwierdzenia) | 45/45/60 \| 45/45/75 \| 45/45/90 |
+| Aga | Koloryzacje | Koloryzacja ze strzyżeniem | instant | jak koloryzacja całościowa, ostatni segment +30 |
+| Aga | Koloryzacje | Korekta koloru / dekoloryzacja | request | bez czasu |
+| Aga | Koloryzacje | Konsultacja koloru | instant | 30 |
+| Aga | Pielęgnacja i regeneracja | Zabieg regenerujący z modelowaniem | instant | 60 \| 75 \| 90 |
+| Aga | Hair Spa | Rytuał Hair Spa | instant | 75 \| 90 \| 90 |
+| Aga | Przedłużanie | Konsultacja przed przedłużaniem | instant | 30 |
+| Aga | Przedłużanie | Przedłużanie — zakładanie | request | bez czasu |
+| Aga | Przedłużanie | Przedłużanie — podciągnięcie / zdjęcie | request | bez czasu |
+| Kinga | Analizy | Analiza kolorystyczna | instant | 90 + bufor 15 |
+| Kinga | Analizy | Analiza sylwetki | instant | 90 + bufor 15 |
+| Kinga | Stylizacje | Konsultacja stylu (w salonie) | instant | 60 |
+| Kinga | Stylizacje | Kapsuła garderoby | request | bez czasu |
+| Kinga | Metamorfozy | Konsultacja przed metamorfozą | instant | 30 |
+| Kinga | Metamorfozy | Metamorfoza wizerunkowa | request | bez czasu |
+
+Butik Vintage Premium jest poza modelem usług — tylko treść na stronie.
+
+## Uwagi do flow i treści
+
+- Wizyty łączone: w v1 gotowe połączenia jako osobne pozycje (np. „Koloryzacja ze strzyżeniem"). Koszyk usług i dodatki — Icebox.
+- Opis koloryzacji mówi wprost, czy cena obejmuje mycie i modelowanie.
+- W opisach kategorii koloru: „Nie wiesz, co wybrać? Umów konsultację koloru".
+- Krok „osoba lub dowolna" pomijany, gdy usługa ma jedną osobę w `staffIds`.
+- Icebox: formularz zapytania ze zdjęciem włosów, okna godzin per usługa (światło dzienne), `locationType` i czas dojazdu.
+- Notatki o alergiach to dane o zdrowiu wpisywane przez personel — podstawa prawna i zgoda do ujęcia w umowie powierzenia.
+
+## Pytania do Kingi i Agi
+
+1. Czy Kinga to styl i moda, a Aga fryzjerstwo? Czy któraś usługa jest wspólna?
+2. Pełna lista usług z czasami i cenami. Czy rozbicie z tabeli odpowiada temu, co jest na Booksy?
+3. Aga: ile progów długości stosujesz i jak je nazywasz? Czy gęstość liczysz osobno?
+4. Aga: ile trwa nakładanie, działanie i wykończenie przy odroście, całości, balayage i odświeżeniu blondu?
+5. Aga: czy w czasie działania farby faktycznie przyjmujesz drugą klientkę? Na jakie usługi?
+6. Aga: czy cena koloryzacji zawiera mycie, modelowanie i podcięcie końcówek?
+7. Aga: czy balayage i blond nowa klientka może zarezerwować sama, czy tylko po konsultacji?
+8. Czy konsultacje są płatne i ile trwają?
+9. Aga: czy strzyżesz mężczyzn i dzieci? Czy robisz samo modelowanie, upięcia, keratynę?
+10. Aga: czy podciągnięcie przedłużanych włosów stała klientka może rezerwować sama?
+11. Aga: czy wymagasz próby uczuleniowej przed pierwszą koloryzacją?
+12. Kinga: ile trwają analizy? Robisz je także w parach albo jako pakiet kolor + sylwetka?
+13. Kinga: czy analiza kolorystyczna wymaga światła dziennego (ograniczenie godzin zimą)?
+14. Kinga: czy po analizie potrzebujesz czasu na opracowanie materiałów?
+15. Kinga: co dokładnie kryje się pod „stylizacje i kapsuły garderoby"? Co odbywa się w salonie, a co u klientki lub w sklepach?
+16. Metamorfoza: z jakich etapów się składa i czy zawsze uczestniczycie obie?
+17. Ile czasu potrzebujecie między klientkami na sprzątanie stanowiska? Macie stałą przerwę w ciągu dnia?
+18. Dni pracy: czy sobota jest pracująca? Czy godziny obu osób są takie same?
+19. Z jakim najmniejszym wyprzedzeniem przyjmujecie rezerwację online? Do kiedy klientka może odwołać bez konsekwencji?
+20. Co mówi klientce przypomnienie przed wizytą (np. „bez makijażu")?
