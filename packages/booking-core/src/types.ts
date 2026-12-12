@@ -22,3 +22,17 @@ export type Instant = number;
 
 export const MINUTES_PER_DAY = 1440;
 export const MS_PER_MINUTE = 60_000;
+
+export type BusyKind = Model.BusyKind;
+export type BusyInterval = Model.BusyInterval;
+export type SegmentKind = Model.SegmentKind;
+export type ServiceSegment = Model.ServiceSegment;
+export type ServiceVariant = Model.ServiceVariant;
+export type Service = Model.Service;
+export type BookingSegment = Model.BookingSegment;
+
+/**
+ * Zajęty przedział na wejściu silnika. `DayIndex.busy` pasuje wprost; goły
+ * `MinuteRange` (bez `kind`) jest traktowany najostrożniej — jak `work`.
+ */
+export type BusyLike = MinuteRange & { kind?: BusyKind; ref?: string };

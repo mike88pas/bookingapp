@@ -4,7 +4,7 @@
 // i bez strefy środowiska (chwila „teraz" i strefa salonu to parametry).
 // ============================================================
 
-export type { Instant } from './types';
+export type { BusyLike, Instant } from './types';
 export { MINUTES_PER_DAY } from './types';
 
 export {
@@ -24,5 +24,50 @@ export { freeRanges, workWindowsForDate } from './availability';
 export { slotStarts } from './slots';
 export { bookingWindow, checkStart } from './limits';
 export type { BookingWindow, StartCheck } from './limits';
-export { listDaySlots } from './day';
-export type { DaySlotsInput } from './day';
+
+// Część B — usługa na osi czasu, kolizje, „dowolna osoba", walidacja.
+export { busyForVisit, planVisit, variantDurationMin } from './visit';
+export type { VariantSegments, VisitPlan } from './visit';
+export { checkPlacement } from './placement';
+export type {
+  CollisionMode,
+  PlacementCode,
+  PlacementInput,
+  PlacementResult,
+  PlacementWarning,
+} from './placement';
+export { listDaySlots, listDaySlotsAnyStaff, pickStaffForSlot } from './day';
+export type {
+  AnyStaffSlot,
+  AnyStaffSlotsInput,
+  DayContext,
+  DaySlotsInput,
+  StaffCandidate,
+  StaffDay,
+  StaffLoad,
+  VisitSpec,
+} from './day';
+export {
+  hasErrors,
+  validateAvailabilityException,
+  validateService,
+  validateWeeklyAvailability,
+} from './validate';
+export type {
+  IssueCode,
+  ScheduleIssueCode,
+  ServiceIssueCode,
+  ValidateExceptionOptions,
+  ValidateServiceOptions,
+  ValidationIssue,
+} from './validate';
+export { planBooking, planBookingAnyStaff } from './booking';
+export type {
+  BookingAttempt,
+  BookingAttemptAnyStaff,
+  BookingAttemptResult,
+  BookingPlanned,
+  BookingRefusalCode,
+  BookingRefused,
+  StaffDocs,
+} from './booking';

@@ -37,3 +37,23 @@ export const LIMITS = { slotStepMin: 15, minLeadMin: 120, horizonDays: 60 };
 export function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
+
+// --- część B: segmenty usług ---
+
+export function work(durationMin: number): { kind: 'work'; durationMin: number } {
+  return { kind: 'work', durationMin };
+}
+
+export function processing(durationMin: number): { kind: 'processing'; durationMin: number } {
+  return { kind: 'processing', durationMin };
+}
+
+/** praca / działanie / praca — np. koloryzacja 30/45/30. */
+export function wpw(a: number, b: number, c: number) {
+  return { segments: [work(a), processing(b), work(c)] };
+}
+
+/** Jeden segment pracy, np. strzyżenie 45 min. */
+export function solo(durationMin: number) {
+  return { segments: [work(durationMin)] };
+}
