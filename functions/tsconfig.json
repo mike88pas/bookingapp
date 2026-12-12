@@ -8,14 +8,14 @@
     "forceConsistentCasingInFileNames": true,
     "noImplicitReturns": true,
     "noUnusedLocals": true,
-    "outDir": "lib",
-    "rootDir": "src",
-    "sourceMap": true,
+    "noEmit": true,
     "strict": true,
     "skipLibCheck": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "paths": {
+      "@bookingapp/shared-types": ["../packages/shared-types/src/index.ts"]
+    }
   },
   "include": ["src/**/*"],
-  "exclude": ["src/**/*.test.ts"],
-  "compileOnSave": true
+  "exclude": ["src/**/*.test.ts"]
 }

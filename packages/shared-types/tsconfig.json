@@ -8,8 +8,9 @@
     "moduleResolution": "bundler",
     "skipLibCheck": true,
     "strict": true,
-    "outDir": "dist",
+    "outDir": "./node_modules/.tmp/types",
     "declaration": true,
+    "emitDeclarationOnly": true,
     "declarationMap": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true

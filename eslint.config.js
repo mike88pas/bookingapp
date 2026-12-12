@@ -48,7 +48,7 @@ export default tseslint.config(
     },
   },
 
-  // Cloud Functions (Node 22, CommonJS po kompilacji)
+  // Cloud Functions (Node 24, jeden plik CommonJS z esbuilda: functions/build.mjs)
   {
     files: ['functions/src/**/*.ts'],
     languageOptions: {
@@ -65,9 +65,18 @@ export default tseslint.config(
     },
   },
 
+  // Testy reguł Firestore (Node + emulator)
+  {
+    files: ['tests/**/*.ts'],
+    languageOptions: {
+      ecmaVersion: 2023,
+      globals: globals.node,
+    },
+  },
+
   // Skrypty i pliki konfiguracyjne uruchamiane w Node
   {
-    files: ['scripts/**/*.{js,mjs,ts}', '*.config.{js,ts}'],
+    files: ['scripts/**/*.{js,mjs,ts}', 'functions/*.mjs', '*.config.{js,ts}'],
     languageOptions: {
       ecmaVersion: 2023,
       globals: globals.node,

@@ -11,7 +11,8 @@ export { ping } from './ping';
 // importing './config' declares five secrets (defineSecret), and the Firebase
 // CLI then requires Secret Manager and every one of those secrets even when
 // deploying a single unrelated function. The source files are untouched and
-// still compiled by tsc. Re-enable or replace them in F0-F1; Stripe stays
+// still type-checked by tsc (they are not part of the esbuild bundle, because
+// nothing imports them). Re-enable or replace them in F0-F1; Stripe stays
 // dormant (hard rule 8).
 //
 // import './config';

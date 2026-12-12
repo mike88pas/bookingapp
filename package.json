@@ -4,8 +4,7 @@
   "version": "0.0.1",
   "type": "module",
   "workspaces": [
-    "packages/*",
-    "functions"
+    "packages/*"
   ],
   "scripts": {
     "dev": "vite",
@@ -15,8 +14,12 @@
     "typecheck": "tsc -b && tsc -p functions --noEmit",
     "test": "node scripts/run-vitest.mjs run",
     "test:watch": "node scripts/run-vitest.mjs",
-    "types:build": "npm run build --workspace=@bookingapp/shared-types",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-bookingapp-rules \"node scripts/run-vitest.mjs run --project rules\"",
+    "functions:install": "npm --prefix functions ci",
+    "functions:build": "npm --prefix functions run build",
+    "types:build":"npm run build --workspace=@bookingapp/shared-types",
     "emulators": "firebase emulators:start",
+    "seed:emulator": "node --import ./scripts/seed/register-ts-resolver.mjs scripts/seed/seed-emulator.ts",
     "deploy:dev": "firebase deploy --project bookingapp-dev",
     "deploy:prod": "firebase deploy --project bookingapp-prod"
   },
@@ -38,6 +41,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
     "eslint": "^9.39.1",
+    "firebase-admin": "^12.6.0",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
