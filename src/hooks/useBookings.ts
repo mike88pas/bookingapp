@@ -1,59 +1,66 @@
 import { useEffect, useState } from 'react';
-import {
-  collection,
-  onSnapshot,
-  orderBy,
-  query,
-  where,
-} from 'firebase/firestore';
-import type { Booking, BookingStatus } from '@bookingapp/shared-types';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { Model } from '@bookingapp/shared-types';
 import { db } from '@/lib/firebase';
 
 export interface BookingsResult {
-  bookings: Booking[];
+  bookings: Model.Booking[];
   loading: boolean;
   error: string | null;
 }
 
+interface Snapshot {
+  key: string;
+  bookings: Model.Booking[];
+  failed: boolean;
+}
+
+/**
+ * Rezerwacje salonu od dnia `fromDate` (w strefie salonu), na żywo.
+ * Wyłącznie ODCZYT i wyłącznie dla zalogowanego personelu własnego salonu —
+ * reguły nie pozwalają czytać rezerwacji publicznie ani zapisywać ich
+ * z przeglądarki. Strona publiczna z tego hooka nie korzysta: zajętość
+ * dla klientek jest w dokumentach dni.
+ *
+ * Zapytanie po jednym polu (`date`), reszta w przeglądarce — bez indeksów złożonych.
+ */
 export function useBookings(
-  trainerId: string | null,
-  statusFilter?: BookingStatus[]
+  tenantId: string | null,
+  fromDate: Model.DateString | null
 ): BookingsResult {
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const key = tenantId && fromDate ? `${tenantId}/${fromDate}` : null;
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
 
   useEffect(() => {
-    if (!trainerId) {
-      setBookings([]);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    const constraints = [
-      where('trainerId', '==', trainerId),
-      orderBy('startAt', 'desc'),
-    ];
-    const q = query(collection(db, 'bookings'), ...constraints);
-    const unsub = onSnapshot(
-      q,
+    if (!tenantId || !fromDate) return;
+    const requestKey = `${tenantId}/${fromDate}`;
+    return onSnapshot(
+      query(
+        collection(db, Model.paths.bookings(tenantId)),
+        where('date', '>=', fromDate)
+      ),
       (snap) => {
-        const list = snap.docs.map(
-          (d) => ({ id: d.id, ...d.data() }) as Booking
-        );
-        setBookings(
-          statusFilter ? list.filter((b) => statusFilter.includes(b.status)) : list
-        );
-        setLoading(false);
+        const bookings = snap.docs
+          .map((d) => ({ ...d.data(), id: d.id }) as Model.Booking)
+          .sort(
+            (a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin
+          );
+        setSnapshot({ key: requestKey, bookings, failed: false });
       },
-      (e) => {
-        console.error('useBookings error', e);
-        setError('Blad ladowania rezerwacji');
-        setLoading(false);
+      (error) => {
+        console.error('Błąd ładowania rezerwacji', error);
+        setSnapshot({ key: requestKey, bookings: [], failed: true });
       }
     );
-    return unsub;
-  }, [trainerId, statusFilter?.join(',')]);
+  }, [tenantId, fromDate]);
 
-  return { bookings, loading, error };
+  if (key === null) return { bookings: [], loading: false, error: null };
+  if (!snapshot || snapshot.key !== key) {
+    return { bookings: [], loading: true, error: null };
+  }
+  return {
+    bookings: snapshot.bookings,
+    loading: false,
+    error: snapshot.failed ? 'Nie udało się wczytać wizyt.' : null,
+  };
 }

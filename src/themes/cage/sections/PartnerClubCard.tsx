@@ -1,6 +1,14 @@
 import { MapPin, ExternalLink } from 'lucide-react';
-import type { PartnerClub } from '@bookingapp/shared-types';
-import { AnimatedSection } from '@/components/ui/AnimatedSection';
+import { AnimatedSection } from '../ui/AnimatedSection';
+
+/** Klub partnerski z konfiguracji motywu (`../content`), nie z bazy. */
+export interface PartnerClub {
+  name: string;
+  address: string;
+  url?: string;
+  logoUrl?: string;
+  note?: string;
+}
 
 export function PartnerClubCard({ club }: { club: PartnerClub }) {
   return (
@@ -22,9 +30,9 @@ export function PartnerClubCard({ club }: { club: PartnerClub }) {
               <h3 className="font-display text-xl uppercase font-bold text-white">
                 {club.name}
               </h3>
-              <p className="text-xs text-white/40 mt-0.5">
-                Klub zal. 2013 przez Adama Tomasika. Tu sie zaczela moja droga.
-              </p>
+              {club.note && (
+                <p className="text-xs text-white/40 mt-0.5">{club.note}</p>
+              )}
               <div className="mt-1.5 flex items-center text-xs text-white/30 gap-1">
                 <MapPin className="w-3.5 h-3.5" />
                 {club.address}
@@ -34,7 +42,7 @@ export function PartnerClubCard({ club }: { club: PartnerClub }) {
               <a
                 href={club.url}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-brand-400 hover:text-brand-300 transition-colors"
               >
                 Strona klubu <ExternalLink className="w-3 h-3" />

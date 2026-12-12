@@ -8,10 +8,11 @@
   ],
   "scripts": {
     "dev": "vite",
+    "dev:emulators": "vite --mode emulators",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "typecheck": "tsc -b && tsc -p functions --noEmit",
+    "typecheck": "tsc -b && tsc -p functions --noEmit && tsc -p tests/rules && tsc -p scripts/seed",
     "test": "node scripts/run-vitest.mjs run",
     "test:watch": "node scripts/run-vitest.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-bookingapp-rules \"node scripts/run-vitest.mjs run --project rules\"",
@@ -21,7 +22,7 @@
     "emulators": "firebase emulators:start",
     "seed:emulator": "node --import ./scripts/seed/register-ts-resolver.mjs scripts/seed/seed-emulator.ts",
     "deploy:dev": "firebase deploy --project bookingapp-dev",
-    "deploy:prod": "firebase deploy --project bookingapp-prod"
+    "deploy:prod": "node -e \"console.error('Wdrozenie na prod jest zablokowane do F4: nowe reguly Firestore wymagaja nowej aplikacji i danych salonu. Patrz docs/backlog.md.'); process.exit(1)\""
   },
   "dependencies": {
     "@bookingapp/shared-types": "*",

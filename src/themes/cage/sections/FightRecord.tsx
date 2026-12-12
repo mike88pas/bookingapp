@@ -1,5 +1,5 @@
-import { FIGHT_RECORD, RECORD_SUMMARY, type Fight } from '@/lib/milosz-data';
-import { StaggerContainer, StaggerItem } from '@/components/ui/StaggerGrid';
+import { FIGHT_RECORD, RECORD_SUMMARY, type Fight } from '../content';
+import { StaggerContainer, StaggerItem } from '../ui/StaggerGrid';
 
 function FightRow({ fight }: { fight: Fight }) {
   const isWin = fight.result === 'W';

@@ -1,11 +1,13 @@
 import { Instagram, ArrowUp } from 'lucide-react';
-import { SOCIAL_LINKS } from '@/lib/milosz-data';
+import { ROLE_LINE, SOCIAL_LINKS } from '../content';
 
 interface FooterSectionProps {
+  /** Nazwa salonu z bazy (`tenant.displayName`). */
+  name: string;
   onBookClick: () => void;
 }
 
-export function FooterSection({ onBookClick }: FooterSectionProps) {
+export function FooterSection({ name, onBookClick }: FooterSectionProps) {
   return (
     <footer className="bg-[#050505] border-t border-white/[0.04] py-12">
       <div className="max-w-6xl mx-auto px-6 md:px-12">
@@ -13,10 +15,10 @@ export function FooterSection({ onBookClick }: FooterSectionProps) {
           {/* Left — branding */}
           <div className="text-center md:text-left">
             <p className="font-display text-base uppercase tracking-[0.1em] text-white/60">
-              Milosz Kornasiewicz
+              {name}
             </p>
             <p className="text-xs text-white/30 mt-1">
-              Trener MMA &bull; Zawodnik MMA &bull; Krosno
+              {ROLE_LINE}
             </p>
             <p className="text-[10px] text-white/15 mt-2">
               &copy; 2026 &bull; Powered by{' '}
@@ -31,11 +33,11 @@ export function FooterSection({ onBookClick }: FooterSectionProps) {
             <a
               href={SOCIAL_LINKS.instagram}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="flex items-center gap-2 text-xs text-white/30 hover:text-brand-400 transition-colors duration-300"
             >
               <Instagram className="w-4 h-4" />
-              Sledz na Instagramie
+              Śledź na Instagramie
             </a>
           </div>
 
@@ -44,7 +46,7 @@ export function FooterSection({ onBookClick }: FooterSectionProps) {
             onClick={onBookClick}
             className="group flex items-center gap-2 text-xs uppercase tracking-wider text-brand-400 hover:text-brand-300 transition-colors duration-300"
           >
-            Umow trening
+            Umów trening
             <ArrowUp className="w-3.5 h-3.5 group-hover:-translate-y-0.5 transition-transform" />
           </button>
         </div>

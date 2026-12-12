@@ -1,7 +1,12 @@
-export function LoadingSpinner() {
+export function LoadingSpinner({ label = 'Wczytywanie…' }: { label?: string }) {
   return (
-    <div className="min-h-screen flex items-center justify-center">
-      <div className="w-8 h-8 border-4 border-brand-200 border-t-brand-500 rounded-full animate-spin" />
+    <div
+      role="status"
+      aria-live="polite"
+      className="min-h-screen flex flex-col items-center justify-center gap-3"
+    >
+      <div className="w-8 h-8 border-4 border-line border-t-accent rounded-full animate-spin" />
+      <span className="text-sm text-muted">{label}</span>
     </div>
   );
 }

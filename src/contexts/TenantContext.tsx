@@ -1,19 +1,35 @@
-import { createContext, useEffect, useState, type ReactNode } from 'react';
-import { collection, getDocs, limit, query, where } from 'firebase/firestore';
-import type { Tenant, TrainerProfile, Service } from '@bookingapp/shared-types';
+import { createContext, useCallback, type ReactNode } from 'react';
+import type { Model } from '@bookingapp/shared-types';
 import { db } from '@/lib/firebase';
+import {
+  fetchCategories,
+  fetchServices,
+  fetchStaff,
+  fetchTenantBySlug,
+} from '@/lib/tenantData';
+import { useAsyncData } from '@/hooks/useAsyncData';
+
+export type TenantLoadError = 'not-found' | 'load-failed';
 
 export interface TenantContextState {
-  tenant: Tenant | null;
-  trainers: TrainerProfile[];
-  services: Service[];
+  tenant: Model.Tenant | null;
+  /** Wszystkie aktywne osoby salonu, w kolejności `order`. */
+  staff: Model.Staff[];
+  /** Aktywne kategorie, w kolejności `order`. */
+  categories: Model.ServiceCategory[];
+  /** Aktywne usługi, w kolejności `order` (w obrębie kategorii). */
+  services: Model.Service[];
   loading: boolean;
-  error: string | null;
+  error: TenantLoadError | null;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const TenantContext = createContext<TenantContextState | null>(null);
 
+/**
+ * Publiczne dane salonu rozpoznanego po segmencie adresu `/b/:slug`
+ * (pole `domains` jest na razie puste, więc hosta nie sprawdzamy).
+ */
 export function TenantProvider({
   slug,
   children,
@@ -21,74 +37,38 @@ export function TenantProvider({
   slug: string;
   children: ReactNode;
 }) {
-  const [tenant, setTenant] = useState<Tenant | null>(null);
-  const [trainers, setTrainers] = useState<TrainerProfile[]>([]);
-  const [services, setServices] = useState<Service[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      setLoading(true);
-      setError(null);
-      try {
-        const tSnap = await getDocs(
-          query(collection(db, 'tenants'), where('slug', '==', slug), limit(1))
-        );
-        if (cancelled) return;
-        if (tSnap.empty) {
-          setError('Tenant nie znaleziony');
-          setLoading(false);
-          return;
-        }
-        const tDoc = tSnap.docs[0];
-        const tenantData = { id: tDoc.id, ...tDoc.data() } as Tenant;
-        setTenant(tenantData);
-
-        const [trainersSnap, servicesSnap] = await Promise.all([
-          getDocs(
-            query(
-              collection(db, 'trainers'),
-              where('tenantId', '==', tenantData.id),
-              where('active', '==', true)
-            )
-          ),
-          getDocs(
-            query(
-              collection(db, 'services'),
-              where('tenantId', '==', tenantData.id),
-              where('active', '==', true)
-            )
-          ),
-        ]);
-        if (cancelled) return;
-
-        setTrainers(
-          trainersSnap.docs.map(
-            (d) => ({ id: d.id, ...d.data() }) as TrainerProfile
-          )
-        );
-        setServices(
-          servicesSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Service)
-        );
-      } catch (e) {
-        if (!cancelled) {
-          console.error('TenantContext load error', e);
-          setError('Blad ladowania tenanta');
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
+  const load = useCallback(async () => {
+    const tenant = await fetchTenantBySlug(db, slug);
+    if (!tenant) return null;
+    const [staff, categories, services] = await Promise.all([
+      fetchStaff(db, tenant.id),
+      fetchCategories(db, tenant.id),
+      fetchServices(db, tenant.id),
+    ]);
+    return { tenant, staff, categories, services };
   }, [slug]);
 
+  const { data, loading, failed } = useAsyncData(slug || null, load);
+
+  const error: TenantLoadError | null = loading
+    ? null
+    : failed
+      ? 'load-failed'
+      : data === null
+        ? 'not-found'
+        : null;
+
   return (
-    <TenantContext.Provider value={{ tenant, trainers, services, loading, error }}>
+    <TenantContext.Provider
+      value={{
+        tenant: data?.tenant ?? null,
+        staff: data?.staff ?? [],
+        categories: data?.categories ?? [],
+        services: data?.services ?? [],
+        loading,
+        error,
+      }}
+    >
       {children}
     </TenantContext.Provider>
   );

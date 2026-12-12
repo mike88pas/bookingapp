@@ -1,6 +1,6 @@
-import { AnimatedSection } from '@/components/ui/AnimatedSection';
+import { AnimatedSection } from '../ui/AnimatedSection';
 import { FightRecord } from './FightRecord';
-import { MILOSZ_BIO, MILOSZ_BIO_INTRO, SPECIALIZATIONS } from '@/lib/milosz-data';
+import { MILOSZ_BIO, MILOSZ_BIO_INTRO, SPECIALIZATIONS } from '../content';
 
 export function AboutSection() {
   return (

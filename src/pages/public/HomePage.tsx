@@ -1,26 +1,23 @@
 import { Link } from 'react-router-dom';
 
+/**
+ * Strona główna aplikacji rezerwacyjnej. Klientki trafiają bezpośrednio na
+ * adres swojego salonu (`/b/:slug`), więc tutaj nie ma treści żadnego salonu.
+ */
 export function HomePage() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-8 text-center">
-      <h1 className="text-5xl font-bold">bookingapp</h1>
-      <p className="mt-4 text-white/60 max-w-xl">
-        Platforma rezerwacji treningow dla trenerow personalnych i klubow sportow walki.
+    <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
+      <h1 className="text-3xl font-semibold text-ink">Rezerwacja online</h1>
+      <p className="mt-3 max-w-sm text-muted">
+        Aby umówić wizytę, otwórz stronę rezerwacji swojego salonu — link
+        znajdziesz na jego stronie albo w mediach społecznościowych.
       </p>
-      <div className="mt-8 flex gap-3">
-        <Link
-          to="/b/milosz-mma"
-          className="px-6 py-3 bg-brand-500 hover:bg-brand-600 rounded-xl font-semibold"
-        >
-          Milosz Kornasiewicz &rarr;
-        </Link>
-        <Link
-          to="/login"
-          className="px-6 py-3 border border-white/10 rounded-xl font-semibold"
-        >
-          Panel trenera
-        </Link>
-      </div>
-    </div>
+      <Link
+        to="/login"
+        className="mt-8 inline-flex min-h-11 items-center rounded-xl border border-line-strong px-5 font-medium text-ink hover:bg-soft"
+      >
+        Panel personelu
+      </Link>
+    </main>
   );
 }

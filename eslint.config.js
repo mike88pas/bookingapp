@@ -36,16 +36,6 @@ export default tseslint.config(
       ecmaVersion: 2022,
       globals: globals.browser,
     },
-    rules: {
-      // WYCISZONE DO OSTRZEŻEŃ (F0, 2026-12-11): zastany kod MVP narusza reguły React Compiler.
-      // Poprawki zmieniałyby zachowanie, a te pliki i tak są przepisywane w F1-F2.
-      // Przywrócić 'error' po przepisaniu:
-      //  - purity, immutability: src/components/packages/PackagePicker.tsx (kod Stripe, uśpiony)
-      //  - set-state-in-effect: src/hooks/useBookings.ts
-      'react-hooks/purity': 'warn',
-      'react-hooks/immutability': 'warn',
-      'react-hooks/set-state-in-effect': 'warn',
-    },
   },
 
   // Cloud Functions (Node 24, jeden plik CommonJS z esbuilda: functions/build.mjs)

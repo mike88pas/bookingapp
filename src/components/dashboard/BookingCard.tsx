@@ -1,84 +1,72 @@
-import type { Booking, BookingStatus } from '@bookingapp/shared-types';
-import { Clock, User, Mail, Phone } from 'lucide-react';
+import type { Model } from '@bookingapp/shared-types';
+import { Clock, Phone, Scissors, User } from 'lucide-react';
+import { formatDateLong, formatMinuteOfDay } from '@/lib/schedule';
 
 interface BookingCardProps {
-  booking: Booking;
-  onClick?: () => void;
+  booking: Model.Booking;
+  /** Pokaż, do kogo jest wizyta (widok całego salonu). */
+  showStaff?: boolean;
 }
 
-const STATUS_STYLES: Record<BookingStatus, { label: string; className: string }> = {
-  pending_payment: {
-    label: 'Oczekuje platnosci',
-    className: 'bg-amber-500/20 text-amber-300',
-  },
-  confirmed: {
-    label: 'Potwierdzona',
-    className: 'bg-emerald-500/20 text-emerald-300',
-  },
-  completed: {
-    label: 'Zakonczona',
-    className: 'bg-sky-500/20 text-sky-300',
-  },
-  cancelled_by_client: {
-    label: 'Anulowana (klient)',
-    className: 'bg-white/10 text-white/50',
-  },
-  cancelled_by_trainer: {
-    label: 'Anulowana (trener)',
-    className: 'bg-white/10 text-white/50',
-  },
-  no_show: {
-    label: 'No show',
-    className: 'bg-red-500/20 text-red-300',
-  },
+const STATUS_LABELS: Record<Model.BookingStatus, string> = {
+  confirmed: 'Potwierdzona',
+  cancelled: 'Odwołana',
+  completed: 'Zakończona',
+  no_show: 'Nieobecność',
 };
 
-export function BookingCard({ booking, onClick }: BookingCardProps) {
-  const startAt = booking.startAt?.toDate?.() ?? new Date();
-  const status = STATUS_STYLES[booking.status];
-
+/** Karta wizyty w panelu. Tylko odczyt — zmiany wizyt pójdą przez funkcje serwera. */
+export function BookingCard({ booking, showStaff = false }: BookingCardProps) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="text-left w-full bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl p-4 transition-colors"
-    >
+    <article className="rounded-2xl border border-line bg-surface p-4">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="font-semibold text-white truncate">{booking.serviceName}</div>
-          <div className="mt-1 flex items-center text-xs text-white/60 gap-1">
-            <Clock className="w-3.5 h-3.5" />
-            {startAt.toLocaleString('pl-PL', {
-              weekday: 'short',
-              day: '2-digit',
-              month: 'short',
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 text-sm text-muted">
+            <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              {formatDateLong(booking.date)},{' '}
+              <span className="font-medium text-ink">
+                {formatMinuteOfDay(booking.startMin)}–{formatMinuteOfDay(booking.endMin)}
+              </span>
+            </span>
           </div>
-          <div className="mt-2 space-y-1 text-xs text-white/70">
-            <div className="flex items-center gap-2">
-              <User className="w-3.5 h-3.5" />
-              {booking.clientName}
-            </div>
-            <div className="flex items-center gap-2">
-              <Mail className="w-3.5 h-3.5" />
-              {booking.clientEmail}
-            </div>
-            {booking.clientPhone && (
-              <div className="flex items-center gap-2">
-                <Phone className="w-3.5 h-3.5" />
-                {booking.clientPhone}
-              </div>
+          <h3 className="mt-1 font-semibold text-ink">
+            {booking.serviceName}
+            {booking.variantLabel && (
+              <span className="font-normal text-muted"> · {booking.variantLabel}</span>
             )}
-          </div>
+          </h3>
         </div>
-        <span
-          className={`text-[10px] uppercase tracking-wide px-2 py-1 rounded-full ${status.className}`}
-        >
-          {status.label}
+        <span className="shrink-0 rounded-full bg-soft px-2.5 py-1 text-xs font-medium text-ink">
+          {STATUS_LABELS[booking.status] ?? booking.status}
         </span>
       </div>
-    </button>
+
+      <div className="mt-3 space-y-1 text-sm text-ink">
+        <div className="flex items-center gap-2">
+          <User className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+          {booking.clientName}
+        </div>
+        {booking.clientPhone && (
+          <a
+            href={`tel:${booking.clientPhone}`}
+            className="flex min-h-11 items-center gap-2 underline underline-offset-2"
+          >
+            <Phone className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+            {booking.clientPhone}
+          </a>
+        )}
+        {showStaff && (
+          <div className="flex items-center gap-2 text-muted">
+            <Scissors className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Przyjmuje: {booking.staffName}
+          </div>
+        )}
+        {booking.clientNote && (
+          <p className="text-muted">Wiadomość od klientki: {booking.clientNote}</p>
+        )}
+        {booking.staffNote && <p className="text-muted">Notatka: {booking.staffNote}</p>}
+      </div>
+    </article>
   );
 }

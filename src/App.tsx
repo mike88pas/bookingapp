@@ -1,12 +1,15 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { TenantPage } from './pages/public/TenantPage';
-import { VoucherPurchasePage } from './pages/public/VoucherPurchasePage';
-import { VoucherRedeemPage } from './pages/public/VoucherRedeemPage';
-import { ConfirmationPage } from './pages/public/ConfirmationPage';
 import { Dashboard } from './pages/app/Dashboard';
 import { Login } from './pages/auth/Login';
-import { TrainerRoute } from './components/guards/TrainerRoute';
+import { StaffRoute } from './components/guards/StaffRoute';
 import { HomePage } from './pages/public/HomePage';
+
+/** Stare adresy (vouchery, powrót z płatności) prowadzą na stronę salonu. */
+function ToTenantPage() {
+  const { tenantSlug = '' } = useParams<{ tenantSlug: string }>();
+  return <Navigate to={`/b/${tenantSlug}`} replace />;
+}
 
 export function App() {
   return (
@@ -14,22 +17,24 @@ export function App() {
       <Route path="/" element={<HomePage />} />
       <Route path="/login" element={<Login />} />
 
-      {/* Public tenant pages */}
+      {/* Publiczna strona salonu */}
       <Route path="/b/:tenantSlug" element={<TenantPage />} />
-      <Route path="/b/:tenantSlug/voucher" element={<VoucherPurchasePage />} />
-      <Route
-        path="/b/:tenantSlug/confirmation/:bookingId"
-        element={<ConfirmationPage />}
-      />
-      <Route path="/v/:voucherCode" element={<VoucherRedeemPage />} />
 
-      {/* Trainer dashboard (auth) */}
+      {/*
+        WYŁĄCZONE (zasada twarda 8, Icebox): zakup i realizacja voucherów oraz
+        strona powrotu z płatności Stripe. Pliki stron zostały w repo jako kod
+        uśpiony (pages/public/Voucher*.tsx, ConfirmationPage.tsx), ale nie są
+        podpięte do routera.
+      */}
+      <Route path="/b/:tenantSlug/*" element={<ToTenantPage />} />
+
+      {/* Panel personelu (wymaga konta z custom claims) */}
       <Route
         path="/app/*"
         element={
-          <TrainerRoute>
+          <StaffRoute>
             <Dashboard />
-          </TrainerRoute>
+          </StaffRoute>
         }
       />
 

@@ -1,13 +1,12 @@
 import { motion } from 'motion/react';
 import { ChevronDown, Shield, Dumbbell, Instagram } from 'lucide-react';
-import { MILOSZ_TAGLINE, SOCIAL_LINKS } from '@/lib/milosz-data';
-import { ParticleField } from '@/components/ui/ParticleField';
-import { GradientOrbs } from '@/components/ui/GradientOrbs';
-import type { Tenant, TrainerProfile } from '@bookingapp/shared-types';
+import { MILOSZ_TAGLINE, ROLE_LINE, SOCIAL_LINKS } from '../content';
+import { ParticleField } from '../ui/ParticleField';
+import { GradientOrbs } from '../ui/GradientOrbs';
 
 interface HeroSectionProps {
-  tenant: Tenant;
-  trainer: TrainerProfile | null;
+  /** Nazwa salonu z bazy (`tenant.displayName`). */
+  name: string;
   onBookClick: () => void;
   onAboutClick: () => void;
 }
@@ -27,12 +26,10 @@ const slideLeft = (delay: number) => ({
 });
 
 export function HeroSection({
-  trainer,
+  name,
   onBookClick,
   onAboutClick,
 }: HeroSectionProps) {
-  const name = trainer?.name ?? 'Trener';
-
   return (
     <section className="relative min-h-screen flex items-center overflow-hidden bg-[#080808] scan-line">
       {/* Gradient orbs (Apple-style ambient glow) */}
@@ -90,7 +87,7 @@ export function HeroSection({
             {...fadeIn(0.4)}
             className="mt-4 text-lg md:text-xl uppercase tracking-[0.15em] text-white/40 font-display"
           >
-            Trener MMA &bull; Zawodnik MMA &bull; Krosno
+            {ROLE_LINE}
           </motion.p>
 
           {/* Tagline */}
@@ -139,11 +136,11 @@ export function HeroSection({
             <a
               href={SOCIAL_LINKS.instagram}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="flex items-center gap-1.5 hover:text-brand-400 transition-colors duration-300"
             >
               <Instagram className="w-3.5 h-3.5" />
-              @milosz_wp
+              {SOCIAL_LINKS.instagramHandle}
             </a>
           </motion.div>
         </div>
@@ -156,7 +153,7 @@ export function HeroSection({
           <div className="relative">
             <img
               src="/images/milosz-hero.webp"
-              alt="Milosz Kornasiewicz — Trener MMA"
+              alt={name}
               className="relative z-10 w-full max-w-md object-cover rounded-lg"
               onError={(e) => {
                 (e.target as HTMLImageElement).parentElement!.style.display = 'none';

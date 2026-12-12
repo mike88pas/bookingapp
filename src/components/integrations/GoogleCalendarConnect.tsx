@@ -1,3 +1,5 @@
+// UŚPIONE: integracja z Kalendarzem Google czeka na decyzję Michała (docs/backlog.md).
+// Komponent nie jest nigdzie renderowany; nadal używa zastanego typu `TrainerProfile`.
 import { Calendar, CheckCircle } from 'lucide-react';
 import type { TrainerProfile } from '@bookingapp/shared-types';
 

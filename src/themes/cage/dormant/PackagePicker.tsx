@@ -1,19 +1,14 @@
+// UŚPIONE: karnety i płatność Stripe (zasada twarda 8, Icebox). Komponent nie
+// jest renderowany ani rozwijany. Zapis pakietu z przeglądarki i wywołanie
+// `createCheckoutSession` zostały usunięte w zadaniu 8 — zakup jest wyłączony.
+// Nadal używa zastanego typu `Service` (kolekcje sprzed `tenants/{tid}`).
 import { useState } from 'react';
-import { addDoc, collection, Timestamp } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
 import { Crown, Flame } from 'lucide-react';
 import type { Service } from '@bookingapp/shared-types';
-import { db, functions } from '@/lib/firebase';
-import {
-  DEFAULT_PACKAGE_EXPIRY_DAYS,
-  DEFAULT_PACKAGE_ROLLOVER,
-} from '@bookingapp/shared-types';
-import { AnimatedSection } from '@/components/ui/AnimatedSection';
-import { StaggerContainer, StaggerItem } from '@/components/ui/StaggerGrid';
+import { AnimatedSection } from '../ui/AnimatedSection';
+import { StaggerContainer, StaggerItem } from '../ui/StaggerGrid';
 
 interface PackagePickerProps {
-  tenantId: string;
-  trainerId: string;
   services: Service[];
 }
 
@@ -23,12 +18,11 @@ const TIERS = [
   { count: 20, discountPct: 15, label: '20x', badge: 'NAJLEPSZA WARTOSC' },
 ] as const;
 
-export function PackagePicker({ tenantId, trainerId, services }: PackagePickerProps) {
+export function PackagePicker({ services }: PackagePickerProps) {
   const eligibleServices = services.filter((s) => s.maxParticipants === 1);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [selectedTier, setSelectedTier] = useState(1); // index into TIERS
   const [clientEmail, setClientEmail] = useState('');
-  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const service = eligibleServices.find((s) => s.id === selectedServiceId) ?? null;
@@ -39,40 +33,8 @@ export function PackagePicker({ tenantId, trainerId, services }: PackagePickerPr
     : 0;
   const totalPrice = perSessionPrice * tier.count;
 
-  const handlePurchase = async () => {
-    if (!service || !clientEmail) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      const expiresAt = Timestamp.fromDate(
-        new Date(Date.now() + DEFAULT_PACKAGE_EXPIRY_DAYS * 24 * 60 * 60 * 1000)
-      );
-      const pkgRef = await addDoc(collection(db, 'packages'), {
-        tenantId,
-        clientId: '',
-        trainerId,
-        serviceId: service.id,
-        totalSessions: tier.count,
-        usedSessions: 0,
-        rolloverAllowed: DEFAULT_PACKAGE_ROLLOVER,
-        purchasedAt: Timestamp.now(),
-        expiresAt,
-        price: totalPrice,
-        status: 'pending_payment',
-      });
-      const callable = httpsCallable<
-        { packageId: string; mode: string },
-        { sessionUrl: string }
-      >(functions, 'createCheckoutSession');
-      const result = await callable({ packageId: pkgRef.id, mode: 'package' });
-      if (result.data.sessionUrl) {
-        window.location.href = result.data.sessionUrl;
-      }
-    } catch (err) {
-      console.error('Package purchase error:', err);
-      setError('Blad podczas tworzenia pakietu.');
-      setSubmitting(false);
-    }
+  const handlePurchase = () => {
+    setError('Zakup karnetów jest chwilowo niedostępny.');
   };
 
   return (
@@ -186,12 +148,10 @@ export function PackagePicker({ tenantId, trainerId, services }: PackagePickerPr
               )}
               <button
                 onClick={handlePurchase}
-                disabled={!clientEmail || submitting}
+                disabled={!clientEmail}
                 className="w-full py-3.5 bg-brand-500 text-white uppercase text-sm tracking-[0.15em] font-semibold transition-all duration-200 hover:bg-brand-600 shadow-lg shadow-brand-500/20 disabled:opacity-30"
               >
-                {submitting
-                  ? 'Przekierowuje...'
-                  : `Kup pakiet ${tier.label} — ${(totalPrice / 100).toFixed(0)} PLN`}
+                {`Kup pakiet ${tier.label} — ${(totalPrice / 100).toFixed(0)} PLN`}
               </button>
             </div>
           </>

@@ -1,27 +1,46 @@
 @import 'tailwindcss';
 
+/*
+ * Tokeny motywu. Wspólne komponenty używają WYŁĄCZNIE tych nazw
+ * (bg-page, bg-surface, text-ink, text-muted, border-line, bg-accent…).
+ * Wartości poniżej to neutralny wygląd domyślny; motyw salonu nadpisuje je
+ * pod `[data-theme='…']` we własnym katalogu `src/themes/<motyw>/`.
+ * Kontrast wartości domyślnych sprawdzony pod WCAG AA (tekst ≥ 4.5:1).
+ */
 @theme {
-  --color-brand-50: #fef2f2;
-  --color-brand-100: #fee2e2;
-  --color-brand-200: #fecaca;
-  --color-brand-300: #f87171;
-  --color-brand-400: #ef4444;
-  --color-brand-500: #e63946;
-  --color-brand-600: #c22631;
-  --color-brand-700: #a11d26;
-  --color-brand-800: #811b23;
-  --color-brand-900: #6a1a21;
-  --color-gold-400: #efc050;
-  --color-gold-500: #d4a843;
-  --font-sans: 'Inter', system-ui, sans-serif;
-  --font-display: 'Oswald', system-ui, sans-serif;
+  --color-page: #f8f7f5;
+  --color-surface: #ffffff;
+  --color-soft: #efece8;
+  --color-ink: #1f1d1b;
+  --color-muted: #5b5650;
+  --color-line: #dcd8d2;
+  --color-line-strong: #857f77;
+  --color-accent: #2f2c29;
+  --color-accent-hover: #171614;
+  --color-on-accent: #ffffff;
+  --color-danger: #a8201a;
+  --color-success: #1d6b3f;
+
+  /* Skala akcentu dla motywów z własną paletą; domyślnie neutralna. */
+  --color-brand-50: #f8f7f5;
+  --color-brand-100: #efece8;
+  --color-brand-200: #dcd8d2;
+  --color-brand-300: #b9b3aa;
+  --color-brand-400: #857f77;
+  --color-brand-500: #5b5650;
+  --color-brand-600: #45413c;
+  --color-brand-700: #2f2c29;
+  --color-brand-800: #1f1d1b;
+  --color-brand-900: #171614;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
 :root {
-  font-family: 'Inter', system-ui, sans-serif;
-  color-scheme: dark;
-  background: #080808;
-  color: #f5f5f5;
+  color-scheme: light;
+  background: var(--color-page);
+  color: var(--color-ink);
 }
 
 html {
@@ -36,123 +55,24 @@ body,
 
 body {
   margin: 0;
-  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   -webkit-font-smoothing: antialiased;
 }
 
-/* ── CAGE theme utilities ──────────────── */
-
-@keyframes shimmer {
-  0% { background-position: -200% center; }
-  100% { background-position: 200% center; }
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
 }
 
-@keyframes pulse-glow {
-  0%, 100% { opacity: 0.4; }
-  50% { opacity: 0.8; }
-}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 
-@keyframes slide-in-left {
-  from { opacity: 0; transform: translateX(-40px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-@keyframes clip-reveal {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0 0 0 0); }
-}
-
-@keyframes orb-float {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  33% { transform: translate(30px, -20px) scale(1.05); }
-  66% { transform: translate(-20px, 15px) scale(0.95); }
-}
-
-@keyframes gradient-rotate {
-  0% { --angle: 0deg; }
-  100% { --angle: 360deg; }
-}
-
-@keyframes text-gradient-shift {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
-@keyframes line-scan {
-  0% { transform: translateY(-100%); }
-  100% { transform: translateY(100vh); }
-}
-
-.animate-shimmer {
-  animation: shimmer 2.5s infinite;
-  background-size: 200% 100%;
-}
-
-.animate-pulse-glow {
-  animation: pulse-glow 3s ease-in-out infinite;
-}
-
-/* Animated text gradient */
-.text-gradient-animate {
-  background: linear-gradient(90deg, #e63946, #ef4444, #e63946);
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: text-gradient-shift 4s ease-in-out infinite;
-}
-
-/* Static brand gradient text */
-.text-gradient-brand {
-  background: linear-gradient(135deg, #e63946, #ef4444);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-/* Animated border glow on hover */
-.glow-border {
-  position: relative;
-}
-.glow-border::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  padding: 1px;
-  background: linear-gradient(135deg, transparent, rgba(230, 57, 70, 0.3), transparent);
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-.glow-border:hover::before {
-  opacity: 1;
-}
-
-/* Octagon decorative shape */
-.octagon-outline {
-  clip-path: polygon(
-    30% 0%, 70% 0%, 100% 30%, 100% 70%,
-    70% 100%, 30% 100%, 0% 70%, 0% 30%
-  );
-}
-
-/* Scan line effect */
-.scan-line::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(230, 57, 70, 0.15), transparent);
-  animation: line-scan 8s linear infinite;
-  pointer-events: none;
-}
-
-/* Selection color */
-::selection {
-  background: rgba(230, 57, 70, 0.3);
-  color: #fff;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

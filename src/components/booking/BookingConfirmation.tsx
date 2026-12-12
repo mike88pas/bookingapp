@@ -1,3 +1,5 @@
+// UŚPIONE (zasada twarda 8 / Icebox): część ścieżki płatności Stripe i voucherów sprzed nowego
+// modelu danych. Nie jest podpięte do routera (src/App.tsx) i nie jest rozwijane.
 import { CheckCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Booking } from '@bookingapp/shared-types';

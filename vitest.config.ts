@@ -8,7 +8,9 @@ const alias = {
   '@bookingapp/shared-types': path.resolve(__dirname, './packages/shared-types/src/index.ts'),
 };
 
-const exclude = ['**/node_modules/**', '**/dist/**', '**/lib/**'];
+// Uwaga: tylko zbudowany kod funkcji (functions/lib). Wzorzec '**/lib/**' wykluczał
+// po cichu także testy z src/lib.
+const exclude = ['**/node_modules/**', '**/dist/**', 'functions/lib/**'];
 
 // Testy reguł Firestore (tests/rules) potrzebują emulatora. `firebase emulators:exec`
 // ustawia FIRESTORE_EMULATOR_HOST — tylko wtedy projekt `rules` istnieje, więc zwykłe

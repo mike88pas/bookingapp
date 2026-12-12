@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { useInView } from 'motion/react';
 import { Swords, Target, Flame, Clock } from 'lucide-react';
-import { CountUp } from '@/components/ui/CountUp';
+import { CountUp } from '../ui/CountUp';
 
 const stats = [
   { icon: Swords, value: 4, prefix: '', suffix: '-3', label: 'REKORD MMA' },

@@ -1,3 +1,5 @@
+// UŚPIONE (zasada twarda 8 / Icebox): część ścieżki płatności Stripe i voucherów sprzed nowego
+// modelu danych. Nie jest podpięte do routera (src/App.tsx) i nie jest rozwijane.
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';

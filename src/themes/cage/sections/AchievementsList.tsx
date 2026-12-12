@@ -10,7 +10,7 @@ export function AchievementsList({ achievements }: AchievementsListProps) {
     <section className="rounded-2xl border border-white/10 bg-white/5 p-6">
       <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
         <Trophy className="w-5 h-5 text-amber-400" />
-        Osiagniecia
+        Osiągnięcia
       </h2>
       <ul className="mt-4 grid gap-2 md:grid-cols-2">
         {achievements.map((a, i) => (

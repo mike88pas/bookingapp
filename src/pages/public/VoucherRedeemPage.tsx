@@ -1,3 +1,5 @@
+// UŚPIONE (zasada twarda 8 / Icebox): część ścieżki płatności Stripe i voucherów sprzed nowego
+// modelu danych. Nie jest podpięte do routera (src/App.tsx) i nie jest rozwijane.
 import { useParams } from 'react-router-dom';
 
 export function VoucherRedeemPage() {

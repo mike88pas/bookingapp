@@ -1,6 +1,7 @@
 import { Gift } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { AnimatedSection } from '@/components/ui/AnimatedSection';
+// UŚPIONE: vouchery są w Icebox. Komponent nie jest renderowany ani rozwijany.
+import { AnimatedSection } from '../ui/AnimatedSection';
 
 export function GiftVoucherCTA({ tenantSlug }: { tenantSlug: string }) {
   return (

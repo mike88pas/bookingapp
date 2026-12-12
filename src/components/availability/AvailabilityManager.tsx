@@ -1,232 +1,345 @@
-import { useEffect, useState } from 'react';
-import { collection, doc, getDocs, query, setDoc, where } from 'firebase/firestore';
-import { Save, CheckCircle, ToggleLeft, ToggleRight } from 'lucide-react';
-import type { Availability, DayOfWeek, TimeSlot } from '@bookingapp/shared-types';
-import { DAYS_OF_WEEK } from '@bookingapp/shared-types';
+import { useCallback, useState } from 'react';
+import { doc, serverTimestamp, setDoc, type WithFieldValue } from 'firebase/firestore';
+import { CheckCircle, Plus, Save, Trash2, Undo2 } from 'lucide-react';
+import { DAYS_OF_WEEK, Model } from '@bookingapp/shared-types';
+import type { DayOfWeek } from '@bookingapp/shared-types';
 import { db } from '@/lib/firebase';
-
-const DAY_LABELS: Record<DayOfWeek, string> = {
-  mon: 'Poniedzialek',
-  tue: 'Wtorek',
-  wed: 'Sroda',
-  thu: 'Czwartek',
-  fri: 'Piatek',
-  sat: 'Sobota',
-  sun: 'Niedziela',
-};
-
-const ALL_SLOTS = [
-  '06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00',
-  '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00',
-];
+import { fetchWeeklyAvailability } from '@/lib/tenantData';
+import { useAsyncData } from '@/hooks/useAsyncData';
+import {
+  DAY_LABELS,
+  MAX_RANGES_PER_DAY,
+  minuteToTimeInput,
+  normalizeRanges,
+  timeInputToMinute,
+  validateDayRanges,
+} from '@/lib/schedule';
 
 interface AvailabilityManagerProps {
   tenantId: string;
-  trainerId: string;
+  staffId: string;
 }
 
-interface DayState {
-  active: boolean;
-  slots: Set<string>; // "HH:mm" — przechowujemy starty godzinowych blokow
+type WeekDays = Record<DayOfWeek, Model.MinuteRange[]>;
+
+interface DraftRange {
+  start: string; // wartość pola <input type="time">
+  end: string;
+}
+type DraftWeek = Record<DayOfWeek, DraftRange[]>;
+
+const DEFAULT_RANGE: DraftRange = { start: '09:00', end: '17:00' };
+
+function emptyWeek(): WeekDays {
+  return { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] };
 }
 
-function slotsToTimeBlocks(starts: string[]): TimeSlot[] {
-  // Grupujemy kolejne bloki 1h w ciagly TimeSlot
-  const sorted = [...starts].sort();
-  const blocks: TimeSlot[] = [];
-  for (const start of sorted) {
-    const [h, m] = start.split(':').map(Number);
-    const end = `${String((h + 1) % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    const last = blocks[blocks.length - 1];
-    if (last && last.end === start) {
-      last.end = end;
-    } else {
-      blocks.push({ start, end });
-    }
+function toDraft(days: Partial<WeekDays> | undefined): DraftWeek {
+  const draft = {} as DraftWeek;
+  for (const day of DAYS_OF_WEEK) {
+    draft[day] = (days?.[day] ?? []).map((r) => ({
+      start: minuteToTimeInput(r.startMin),
+      end: minuteToTimeInput(r.endMin),
+    }));
   }
-  return blocks;
+  return draft;
 }
 
-function timeBlocksToStarts(slots: TimeSlot[]): string[] {
-  const out: string[] = [];
-  for (const s of slots) {
-    let [h, m] = s.start.split(':').map(Number);
-    const [eh, em] = s.end.split(':').map(Number);
-    const endMin = eh * 60 + em;
-    while (h * 60 + m < endMin) {
-      out.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
-      h += 1;
+/** Zamienia formularz na przedziały w minutach; zbiera komunikaty błędów per dzień. */
+function fromDraft(draft: DraftWeek): {
+  days: WeekDays;
+  errors: Partial<Record<DayOfWeek, string>>;
+} {
+  const days = emptyWeek();
+  const errors: Partial<Record<DayOfWeek, string>> = {};
+  for (const day of DAYS_OF_WEEK) {
+    const ranges: Model.MinuteRange[] = [];
+    for (const r of draft[day]) {
+      const startMin = timeInputToMinute(r.start);
+      const endMin = timeInputToMinute(r.end);
+      if (startMin === null || endMin === null) {
+        errors[day] = 'Uzupełnij godzinę rozpoczęcia i zakończenia.';
+        break;
+      }
+      ranges.push({ startMin, endMin });
     }
+    if (errors[day]) continue;
+    const problem = validateDayRanges(ranges);
+    if (problem) errors[day] = problem;
+    else days[day] = normalizeRanges(ranges);
   }
-  return out;
+  return { days, errors };
 }
 
-export function AvailabilityManager({ tenantId, trainerId }: AvailabilityManagerProps) {
-  const [days, setDays] = useState<Record<DayOfWeek, DayState>>(() => {
-    const init = {} as Record<DayOfWeek, DayState>;
-    for (const d of DAYS_OF_WEEK) init[d] = { active: false, slots: new Set() };
-    return init;
-  });
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const snap = await getDocs(
-          query(collection(db, 'availability'), where('trainerId', '==', trainerId))
-        );
-        if (cancelled) return;
-        const init = {} as Record<DayOfWeek, DayState>;
-        for (const d of DAYS_OF_WEEK) init[d] = { active: false, slots: new Set() };
-        snap.docs.forEach((d) => {
-          const data = d.data() as Availability;
-          if (DAYS_OF_WEEK.includes(data.dayOfWeek)) {
-            init[data.dayOfWeek] = {
-              active: data.active,
-              slots: new Set(timeBlocksToStarts(data.slots || [])),
-            };
-          }
-        });
-        setDays(init);
-      } catch (e) {
-        console.error('AvailabilityManager load error', e);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [trainerId]);
-
-  const toggleDayActive = (day: DayOfWeek) => {
-    setDays((p) => ({ ...p, [day]: { ...p[day], active: !p[day].active } }));
-    setSaved(false);
-  };
-
-  const toggleSlot = (day: DayOfWeek, slot: string) => {
-    setDays((p) => {
-      const newSlots = new Set(p[day].slots);
-      if (newSlots.has(slot)) newSlots.delete(slot);
-      else newSlots.add(slot);
-      return { ...p, [day]: { ...p[day], slots: newSlots } };
-    });
-    setSaved(false);
-  };
-
-  const handleSave = async () => {
-    setSaving(true);
-    setError('');
-    try {
-      for (const day of DAYS_OF_WEEK) {
-        const id = `${trainerId}_${day}`;
-        const slots = slotsToTimeBlocks(Array.from(days[day].slots));
-        const payload: Availability = {
-          id,
-          tenantId,
-          trainerId,
-          dayOfWeek: day,
-          slots,
-          active: days[day].active,
-        };
-        await setDoc(doc(db, 'availability', id), payload);
-      }
-      setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
-    } catch (e) {
-      console.error('AvailabilityManager save error', e);
-      setError('Wystapil blad podczas zapisywania.');
-    }
-    setSaving(false);
-  };
+/**
+ * Tygodniowe godziny pracy osoby: jeden dokument
+ * `tenants/{tid}/staff/{sid}/availability/weekly`, minuty od północy.
+ * Reguły pozwalają na zapis właścicielce salonu albo tej osobie.
+ */
+export function AvailabilityManager({ tenantId, staffId }: AvailabilityManagerProps) {
+  const load = useCallback(
+    () => fetchWeeklyAvailability(db, tenantId, staffId),
+    [tenantId, staffId]
+  );
+  const key = `${tenantId}/${staffId}`;
+  const { data, loading, failed } = useAsyncData(key, load);
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <div className="w-8 h-8 border-4 border-brand-200 border-t-brand-500 rounded-full animate-spin" />
-      </div>
+      <p role="status" className="text-sm text-muted">
+        Wczytuję godziny pracy…
+      </p>
+    );
+  }
+  if (failed) {
+    return (
+      <p role="alert" className="text-sm text-danger">
+        Nie udało się wczytać godzin pracy. Odśwież stronę, żeby spróbować ponownie.
+      </p>
     );
   }
 
+  // `key` zeruje formularz przy zmianie osoby.
+  return (
+    <AvailabilityEditor
+      key={key}
+      tenantId={tenantId}
+      staffId={staffId}
+      initialDays={{ ...emptyWeek(), ...(data?.days ?? {}) }}
+    />
+  );
+}
+
+interface EditorProps extends AvailabilityManagerProps {
+  initialDays: WeekDays;
+}
+
+function AvailabilityEditor({ tenantId, staffId, initialDays }: EditorProps) {
+  const [savedDays, setSavedDays] = useState<WeekDays>(initialDays);
+  /** Stan sprzed ostatniego zapisu — do „Cofnij". */
+  const [undoDays, setUndoDays] = useState<WeekDays | null>(null);
+  const [draft, setDraft] = useState<DraftWeek>(() => toDraft(initialDays));
+  const [errors, setErrors] = useState<Partial<Record<DayOfWeek, string>>>({});
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(
+    null
+  );
+
+  const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(savedDays));
+
+  const updateDay = (day: DayOfWeek, ranges: DraftRange[]) => {
+    setDraft((prev) => ({ ...prev, [day]: ranges }));
+    setErrors((prev) => ({ ...prev, [day]: undefined }));
+    setMessage(null);
+  };
+
+  const write = async (days: WeekDays) => {
+    const payload: WithFieldValue<Model.WeeklyAvailability> = {
+      days,
+      updatedAt: serverTimestamp(),
+    };
+    // Pełne nadpisanie dokumentu (bez merge): usunięty przedział ma zniknąć.
+    await setDoc(doc(db, Model.paths.weeklyAvailability(tenantId, staffId)), payload);
+  };
+
+  const handleSave = async () => {
+    const result = fromDraft(draft);
+    setErrors(result.errors);
+    if (Object.keys(result.errors).length > 0) {
+      setMessage({ kind: 'error', text: 'Popraw zaznaczone dni i zapisz ponownie.' });
+      return;
+    }
+    setSaving(true);
+    setMessage(null);
+    try {
+      await write(result.days);
+      setUndoDays(savedDays);
+      setSavedDays(result.days);
+      setDraft(toDraft(result.days));
+      setMessage({ kind: 'ok', text: 'Godziny pracy zapisane.' });
+    } catch (error) {
+      console.error('Błąd zapisu godzin pracy', error);
+      setMessage({
+        kind: 'error',
+        text: 'Nie udało się zapisać godzin. Sprawdź połączenie i spróbuj ponownie.',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUndo = async () => {
+    if (!undoDays) return;
+    setSaving(true);
+    setMessage(null);
+    try {
+      await write(undoDays);
+      setSavedDays(undoDays);
+      setDraft(toDraft(undoDays));
+      setUndoDays(null);
+      setErrors({});
+      setMessage({ kind: 'ok', text: 'Przywrócono poprzednie godziny.' });
+    } catch (error) {
+      console.error('Błąd cofania zapisu godzin pracy', error);
+      setMessage({ kind: 'error', text: 'Nie udało się cofnąć zmian. Spróbuj ponownie.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReset = () => {
+    setDraft(toDraft(savedDays));
+    setErrors({});
+    setMessage(null);
+  };
+
   return (
     <div className="space-y-4">
-      <p className="text-sm text-white/60">
-        Zaznacz dni i godziny, w ktorych przyjmujesz klientow. Godzinowe bloki
-        zostana automatycznie scalone.
+      <p className="text-sm text-muted">
+        Ustaw dni i godziny, w których przyjmujesz. Godziny wybieramy co 15 minut;
+        przerwę w ciągu dnia zrobisz, dodając drugi przedział.
       </p>
 
-      {error && (
-        <div className="bg-red-500/10 text-red-300 px-4 py-3 rounded-lg text-sm">
-          {error}
+      <div className="space-y-3">
+        {DAYS_OF_WEEK.map((day) => {
+          const ranges = draft[day];
+          const active = ranges.length > 0;
+          return (
+            <fieldset
+              key={day}
+              className="rounded-2xl border border-line bg-surface p-4"
+            >
+              <legend className="sr-only">{DAY_LABELS[day]}</legend>
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+                <span className="font-medium text-ink">{DAY_LABELS[day]}</span>
+                <span className="flex items-center gap-2 text-sm text-muted">
+                  {active ? 'Przyjmuję' : 'Wolne'}
+                  <input
+                    type="checkbox"
+                    checked={active}
+                    onChange={() => updateDay(day, active ? [] : [{ ...DEFAULT_RANGE }])}
+                    className="h-5 w-5 accent-(--color-accent)"
+                  />
+                </span>
+              </label>
+
+              {active && (
+                <div className="mt-2 space-y-2">
+                  {ranges.map((range, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <input
+                        type="time"
+                        step={900}
+                        aria-label={`${DAY_LABELS[day]}, przedział ${index + 1}: od`}
+                        value={range.start}
+                        onChange={(e) =>
+                          updateDay(
+                            day,
+                            ranges.map((r, i) =>
+                              i === index ? { ...r, start: e.target.value } : r
+                            )
+                          )
+                        }
+                        className="min-h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3 text-ink"
+                      />
+                      <span aria-hidden="true" className="text-muted">
+                        –
+                      </span>
+                      <input
+                        type="time"
+                        step={900}
+                        aria-label={`${DAY_LABELS[day]}, przedział ${index + 1}: do`}
+                        value={range.end}
+                        onChange={(e) =>
+                          updateDay(
+                            day,
+                            ranges.map((r, i) =>
+                              i === index ? { ...r, end: e.target.value } : r
+                            )
+                          )
+                        }
+                        className="min-h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3 text-ink"
+                      />
+                      <button
+                        type="button"
+                        aria-label={`${DAY_LABELS[day]}: usuń przedział ${index + 1}`}
+                        onClick={() =>
+                          updateDay(
+                            day,
+                            ranges.filter((_, i) => i !== index)
+                          )
+                        }
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line-strong text-ink hover:bg-soft"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                  {ranges.length < MAX_RANGES_PER_DAY && (
+                  <button
+                    type="button"
+                    onClick={() => updateDay(day, [...ranges, { start: '', end: '' }])}
+                    className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-medium text-ink underline underline-offset-2 hover:bg-soft"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    Dodaj przedział
+                  </button>
+                  )}
+                </div>
+              )}
+
+              {errors[day] && (
+                <p role="alert" className="mt-2 text-sm text-danger">
+                  {errors[day]}
+                </p>
+              )}
+            </fieldset>
+          );
+        })}
+      </div>
+
+      {message && (
+        <div
+          role={message.kind === 'error' ? 'alert' : 'status'}
+          className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line bg-soft px-4 py-3 text-sm ${
+            message.kind === 'error' ? 'text-danger' : 'text-ink'
+          }`}
+        >
+          {message.kind === 'ok' && (
+            <CheckCircle className="h-4 w-4 text-success" aria-hidden="true" />
+          )}
+          <span>{message.text}</span>
+          {message.kind === 'ok' && undoDays && (
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={saving}
+              className="ml-auto flex min-h-11 items-center gap-1.5 font-medium underline underline-offset-2"
+            >
+              <Undo2 className="h-4 w-4" aria-hidden="true" />
+              Cofnij
+            </button>
+          )}
         </div>
       )}
 
-      <div className="space-y-3">
-        {DAYS_OF_WEEK.map((day) => (
-          <div
-            key={day}
-            className={`bg-white/5 rounded-xl border p-4 transition-colors ${
-              days[day].active ? 'border-brand-500/40' : 'border-white/10 opacity-60'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-3">
-              <span className="font-medium text-white">{DAY_LABELS[day]}</span>
-              <button
-                onClick={() => toggleDayActive(day)}
-                className="flex items-center gap-2 text-sm"
-              >
-                {days[day].active ? (
-                  <ToggleRight className="w-8 h-8 text-brand-500" />
-                ) : (
-                  <ToggleLeft className="w-8 h-8 text-white/30" />
-                )}
-              </button>
-            </div>
-
-            {days[day].active && (
-              <div className="flex flex-wrap gap-2">
-                {ALL_SLOTS.map((slot) => {
-                  const selected = days[day].slots.has(slot);
-                  return (
-                    <button
-                      key={slot}
-                      onClick={() => toggleSlot(day, slot)}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                        selected
-                          ? 'bg-brand-500 text-white'
-                          : 'bg-white/5 text-white/70 hover:bg-white/10'
-                      }`}
-                    >
-                      {slot}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-
-      <div className="flex items-center gap-3 pt-2">
+      <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-line bg-page px-4 py-3">
         <button
+          type="button"
           onClick={handleSave}
-          disabled={saving}
-          className="bg-brand-500 hover:bg-brand-600 disabled:bg-brand-500/40 text-white font-medium py-2.5 px-6 rounded-lg transition-colors flex items-center gap-2"
+          disabled={saving || !dirty}
+          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-4 font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
         >
-          {saved ? (
-            <>
-              <CheckCircle className="w-4 h-4" /> Zapisano!
-            </>
-          ) : (
-            <>
-              <Save className="w-4 h-4" /> {saving ? 'Zapisuje...' : 'Zapisz dostepnosc'}
-            </>
-          )}
+          <Save className="h-4 w-4" aria-hidden="true" />
+          {saving ? 'Zapisuję…' : 'Zapisz godziny'}
+        </button>
+        <button
+          type="button"
+          onClick={handleReset}
+          disabled={saving || !dirty}
+          className="min-h-11 rounded-xl border border-line-strong px-4 font-medium text-ink hover:bg-soft disabled:opacity-50"
+        >
+          Odrzuć zmiany
         </button>
       </div>
     </div>
