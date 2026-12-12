@@ -10,6 +10,27 @@ const alias = {
 
 const exclude = ['**/node_modules/**', '**/dist/**', '**/lib/**'];
 
+// Testy reguł Firestore (tests/rules) potrzebują emulatora. `firebase emulators:exec`
+// ustawia FIRESTORE_EMULATOR_HOST — tylko wtedy projekt `rules` istnieje, więc zwykłe
+// `npm test` go nie uruchamia. Uruchamianie: `npm run test:rules`.
+const rulesProject = process.env.FIRESTORE_EMULATOR_HOST
+  ? [
+      {
+        resolve: { alias },
+        test: {
+          name: 'rules',
+          environment: 'node',
+          include: ['tests/rules/**/*.test.ts'],
+          exclude,
+          // Jeden emulator i jedna baza: pliki po kolei.
+          fileParallelism: false,
+          testTimeout: 20_000,
+          hookTimeout: 30_000,
+        },
+      },
+    ]
+  : [];
+
 export default defineConfig({
   test: {
     // Jeden przebieg `vitest` obejmuje wszystkie workspaces jako osobne projekty.
@@ -43,6 +64,7 @@ export default defineConfig({
           exclude,
         },
       },
+      ...rulesProject,
     ],
   },
 });

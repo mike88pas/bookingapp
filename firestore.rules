@@ -1,91 +1,167 @@
 rules_version = '2';
+
+// Reguły nowego modelu danych: wszystko żyje w `tenants/{tid}/...`.
+// Ścieżki: packages/shared-types/src/model/paths.ts. Testy: tests/rules/ (npm run test:rules).
+//
+// Zasady:
+//  - Domyślna odmowa. Dostęp daje wyłącznie jawny `match` poniżej; nie ma tu
+//    żadnego `{document=**}`, więc nowa kolekcja jest zamknięta, dopóki ktoś
+//    świadomie nie dopisze dla niej reguły (i testu).
+//  - Rezerwacje, blokady, dokumenty dni, dokument salonu, tworzenie klientek:
+//    pisze wyłącznie serwer (Admin SDK omija reguły).
+//  - „Personel salonu" = konto z custom claims `tenantId == tid` i rolą
+//    `owner` albo `staff`. Reguły nie czytają żadnych dokumentów (brak `get()`).
+//  - Walidacja kształtu jest tu celowo podstawowa. Usługi, kategorie i grafik
+//    personel zapisuje bez udziału serwera, więc funkcje rezerwacji muszą
+//    walidować schematem to, co odczytają z bazy.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isSignedIn() {
-      return request.auth != null;
+    // ---------- funkcje pomocnicze ----------
+
+    function isStaffOf(tid) {
+      // Brak claimu w tokenie = błąd wyrażenia = odmowa.
+      return request.auth != null
+        && request.auth.token.tenantId == tid
+        && request.auth.token.role in ['owner', 'staff'];
     }
 
-    function myRole() {
-      return get(/databases/$(database)/documents/roles/$(request.auth.uid)).data;
+    // Pole opcjonalne: nieobecne albo napis.
+    function optionalString(d, field) {
+      return !(field in d) || d[field] is string;
     }
 
-    function isSuperAdmin() {
-      return isSignedIn() && myRole().role == 'super_admin';
+    // Pole `id` w dokumencie jest opcjonalne, ale jeśli jest, musi być id dokumentu.
+    function idMatches(d, docId) {
+      return !('id' in d) || d.id == docId;
     }
 
-    function isTenantMember(tid) {
-      return isSignedIn() &&
-             myRole().tenantId == tid &&
-             (myRole().role == 'trainer' || myRole().role == 'tenant_admin');
+    function validCategory(d, docId) {
+      return idMatches(d, docId)
+        && d.name is string && d.name.size() > 0
+        && d.order is number
+        && d.active is bool;
     }
 
-    function sameTenant(tid) {
-      return request.resource.data.tenantId == tid;
+    function validService(d, docId) {
+      return idMatches(d, docId)
+        && d.name is string && d.name.size() > 0
+        && d.categoryId is string
+        && d.order is number
+        && d.active is bool
+        && d.staffIds is list
+        && d.bookingMode in ['instant', 'request']
+        && d.variants is list
+        && d.bufferAfterMin is int && d.bufferAfterMin >= 0;
     }
 
-    // Public tenant metadata (read-all, write-tenant)
-    match /tenants/{tenantId} {
+    function validStaff(d, docId) {
+      return idMatches(d, docId)
+        && d.displayName is string && d.displayName.size() > 0
+        && d.roleLabel is string
+        && d.order is number
+        && d.active is bool;
+    }
+
+    function validWeekly(d) {
+      return d.days is map
+        && d.days.keys().hasOnly(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
+    }
+
+    function validException(d, date) {
+      return date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.date == date
+        && d.type in ['closed', 'custom']
+        && (d.type == 'closed' || d.ranges is list);
+    }
+
+    // Personel edytuje w karcie klientki tylko dane opisowe. `updatedAt` wolno
+    // zmienić wyłącznie na czas serwera (serverTimestamp()).
+    function validClientEdit(before, after) {
+      let changed = after.diff(before).affectedKeys();
+      return changed.hasOnly(['name', 'email', 'notes', 'allergyNotes', 'updatedAt'])
+        && after.name is string && after.name.size() > 0
+        && optionalString(after, 'email')
+        && optionalString(after, 'notes')
+        && optionalString(after, 'allergyNotes')
+        && (!changed.hasAny(['updatedAt']) || after.updatedAt == request.time);
+    }
+
+    // ---------- salon ----------
+
+    match /tenants/{tid} {
+      // Publiczny, także zapytanie po `domains` (array-contains).
       allow read: if true;
-      allow write: if isSuperAdmin() || isTenantMember(tenantId);
-    }
+      allow write: if false;
 
-    match /trainers/{id} {
-      allow read: if true;
-      allow write: if isSuperAdmin() || isTenantMember(resource.data.tenantId);
-    }
+      // ---------- dane publiczne, edytowane przez personel ----------
 
-    match /services/{id} {
-      allow read: if true;
-      allow write: if isTenantMember(resource.data.tenantId);
-    }
+      match /categories/{cid} {
+        allow read: if true;
+        allow create, update: if isStaffOf(tid) && validCategory(request.resource.data, cid);
+        allow delete: if isStaffOf(tid);
+      }
 
-    match /availability/{id} {
-      allow read: if true;
-      allow write: if isTenantMember(resource.data.tenantId);
-    }
+      match /services/{serviceId} {
+        allow read: if true;
+        allow create, update: if isStaffOf(tid) && validService(request.resource.data, serviceId);
+        allow delete: if isStaffOf(tid);
+      }
 
-    match /availabilityExceptions/{id} {
-      allow read: if true;
-      allow write: if isTenantMember(resource.data.tenantId);
-    }
+      // Publiczny dokument osoby. Dane prywatne są w osobnych kolekcjach
+      // `staffPrivate` i `staffSecrets` — ta reguła ich nie obejmuje.
+      match /staff/{sid} {
+        allow read: if true;
+        allow create, update: if isStaffOf(tid) && validStaff(request.resource.data, sid);
+        allow delete: if isStaffOf(tid);
 
-    match /bookings/{id} {
-      allow read: if isTenantMember(resource.data.tenantId)
-                  || (isSignedIn() && resource.data.clientId == request.auth.uid);
-      allow create: if sameTenant(request.resource.data.tenantId)
-                    && request.resource.data.status == 'pending_payment';
-      allow update: if isTenantMember(resource.data.tenantId);
-      allow delete: if false;
-    }
+        // Jeden dokument z godzinami tygodniowymi; inne id w tej podkolekcji są zamknięte.
+        match /availability/weekly {
+          allow read: if true;
+          allow create, update: if isStaffOf(tid) && validWeekly(request.resource.data);
+          allow delete: if isStaffOf(tid);
+        }
 
-    match /packages/{id} {
-      allow read: if isTenantMember(resource.data.tenantId);
-      allow create: if sameTenant(request.resource.data.tenantId)
-                    && request.resource.data.status == 'pending_payment';
-      allow update, delete: if isTenantMember(resource.data.tenantId);
-    }
+        match /exceptions/{date} {
+          allow read: if true;
+          allow create, update: if isStaffOf(tid) && validException(request.resource.data, date);
+          allow delete: if isStaffOf(tid);
+        }
 
-    match /vouchers/{id} {
-      allow read: if isTenantMember(resource.data.tenantId);
-      allow create: if sameTenant(request.resource.data.tenantId)
-                    && request.resource.data.status == 'pending_payment';
-      allow update, delete: if false; // functions-only
-    }
+        // Indeks zajętości: publiczny odczyt (bez danych osobowych), pisze tylko serwer.
+        match /days/{date} {
+          allow read: if true;
+          allow write: if false;
+        }
+      }
 
-    match /clients/{id} {
-      allow read: if isTenantMember(resource.data.tenantId);
-      allow write: if isTenantMember(resource.data.tenantId);
-    }
+      // ---------- dane prywatne ----------
 
-    match /payments/{id} {
-      allow read: if isTenantMember(resource.data.tenantId);
-      allow write: if false; // functions-only
-    }
+      match /staffPrivate/{sid} {
+        allow read: if isStaffOf(tid);
+        allow write: if false;
+      }
 
-    match /roles/{uid} {
-      allow read: if isSignedIn() && request.auth.uid == uid;
-      allow write: if isSuperAdmin();
+      // Tokeny integracji: wyłącznie serwer.
+      match /staffSecrets/{sid} {
+        allow read, write: if false;
+      }
+
+      match /bookings/{bid} {
+        allow read: if isStaffOf(tid);
+        allow write: if false;
+      }
+
+      match /blocks/{blockId} {
+        allow read: if isStaffOf(tid);
+        allow write: if false;
+      }
+
+      match /clients/{clientId} {
+        allow read: if isStaffOf(tid);
+        allow create, delete: if false;
+        allow update: if isStaffOf(tid) && validClientEdit(resource.data, request.resource.data);
+      }
     }
   }
 }
