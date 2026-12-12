@@ -21,9 +21,10 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"],
-      "@bookingapp/shared-types": ["packages/shared-types/src/index.ts"]
+      "@bookingapp/shared-types": ["packages/shared-types/src/index.ts"],
+      "@bookingapp/booking-core": ["packages/booking-core/src/index.ts"]
     }
   },
   "include": ["src", "packages/shared-types/src"],
-  "references": [{ "path": "./packages/shared-types" }]
+  "references": [{ "path": "./packages/shared-types" }, { "path": "./packages/booking-core" }]
 }

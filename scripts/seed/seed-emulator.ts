@@ -19,7 +19,13 @@ import { createHash } from 'node:crypto';
 import { deleteApp, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
-import { DAYS_OF_WEEK, paths, SLOT_STEP_MIN } from '../../packages/shared-types/src/model/index.ts';
+import {
+  addDays,
+  dateInZone,
+  dayOfWeek,
+  zonedToInstant,
+} from '../../packages/booking-core/src/index.ts';
+import { paths, SLOT_STEP_MIN } from '../../packages/shared-types/src/model/index.ts';
 import type {
   Booking,
   BookingSegment,
@@ -27,7 +33,6 @@ import type {
   Client,
   DateString,
   DayIndex,
-  DayOfWeek,
   MinuteRange,
   StaffClaims,
   StaffPrivate,
@@ -97,24 +102,8 @@ async function lockToEmulators(projectId: string): Promise<void> {
 }
 
 // ------------------------------------------------------------
-// 2. Daty w strefie salonu (bez bibliotek)
+// 2. Daty w strefie salonu — wyłącznie przez silnik `booking-core`
 // ------------------------------------------------------------
-
-function todayIn(timezone: string): DateString {
-  // en-CA daje format YYYY-MM-DD
-  return new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date());
-}
-
-function addDays(date: DateString, days: number): DateString {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
-function dayOfWeek(date: DateString): DayOfWeek {
-  // getUTCDay: 0 = niedziela; DAYS_OF_WEEK zaczyna się od poniedziałku
-  return DAYS_OF_WEEK[(new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7];
-}
 
 /** N-ty dzień roboczy (pon.–pt.) po `from`; `n` liczone od 1. */
 function nthWorkdayAfter(from: DateString, n: number): DateString {
@@ -128,35 +117,12 @@ function nthWorkdayAfter(from: DateString, n: number): DateString {
   return date;
 }
 
-function offsetMs(utcMs: number, timezone: string): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: timezone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).formatToParts(new Date(utcMs));
-  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
-  const asUtc = Date.UTC(
-    get('year'),
-    get('month') - 1,
-    get('day'),
-    get('hour'),
-    get('minute'),
-    get('second'),
-  );
-  return asUtc - utcMs;
-}
-
-/** Chwila odpowiadająca dacie i minucie dnia w strefie salonu. */
+/**
+ * Chwila odpowiadająca dacie i minucie dnia w strefie salonu. Liczona tą samą
+ * funkcją, której używa serwer dla `startAt` / `endAt` (`zonedToInstant`).
+ */
 function zonedTimestamp(date: DateString, minuteOfDay: number, timezone: string): Timestamp {
-  const naive = Date.parse(`${date}T00:00:00Z`) + minuteOfDay * 60_000;
-  let utc = naive - offsetMs(naive, timezone);
-  utc = naive - offsetMs(utc, timezone); // druga iteracja na okolice zmiany czasu
-  return Timestamp.fromMillis(utc);
+  return Timestamp.fromMillis(zonedToInstant(date, minuteOfDay, timezone));
 }
 
 // ------------------------------------------------------------
@@ -191,7 +157,7 @@ function withinRanges(interval: MinuteRange, ranges: MinuteRange[]): boolean {
 function buildTenantDocs(salon: SeedSalon, now: Timestamp): TenantDocs {
   const tid = salon.tenant.id;
   const timezone = salon.tenant.timezone;
-  const today = todayIn(timezone);
+  const today = dateInZone(Date.now(), timezone);
   const docs = new Map<string, object>();
 
   docs.set(paths.tenant(tid), { ...salon.tenant, createdAt: now, updatedAt: now });

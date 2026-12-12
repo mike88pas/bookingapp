@@ -6,6 +6,7 @@ import { defineConfig } from 'vitest/config';
 const alias = {
   '@': path.resolve(__dirname, './src'),
   '@bookingapp/shared-types': path.resolve(__dirname, './packages/shared-types/src/index.ts'),
+  '@bookingapp/booking-core': path.resolve(__dirname, './packages/booking-core/src/index.ts'),
 };
 
 // Uwaga: tylko zbudowany kod funkcji (functions/lib). Wzorzec '**/lib/**' wykluczał
@@ -57,7 +58,7 @@ export default defineConfig({
         },
       },
       {
-        // packages/* — tu w F1 trafi booking-core (czysty TS, dużo testów)
+        // packages/* — m.in. booking-core (czysty TS, dużo testów)
         resolve: { alias },
         test: {
           name: 'packages',

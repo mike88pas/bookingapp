@@ -15,7 +15,8 @@
     "noFallthroughCasesInSwitch": true,
     "baseUrl": "../..",
     "paths": {
-      "@bookingapp/shared-types": ["packages/shared-types/src/index.ts"]
+      "@bookingapp/shared-types": ["packages/shared-types/src/index.ts"],
+      "@bookingapp/booking-core": ["packages/booking-core/src/index.ts"]
     }
   },
   "include": ["./**/*.ts"]

@@ -25,6 +25,7 @@
     "deploy:prod": "node -e \"console.error('Wdrozenie na prod jest zablokowane do F4: nowe reguly Firestore wymagaja nowej aplikacji i danych salonu. Patrz docs/backlog.md.'); process.exit(1)\""
   },
   "dependencies": {
+    "@bookingapp/booking-core": "*",
     "@bookingapp/shared-types": "*",
     "firebase": "^12.9.0",
     "lucide-react": "^0.575.0",

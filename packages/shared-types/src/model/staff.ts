@@ -37,7 +37,8 @@ export interface Staff {
 
 /**
  * Prywatne dane osoby z personelu. Ścieżka: `tenants/{tid}/staffPrivate/{sid}`
- * (to samo `sid` co w `staff`). Czyta wyłącznie personel własnego salonu.
+ * (to samo `sid` co w `staff`). Czyta wyłącznie rola `owner` własnego salonu
+ * oraz sama osoba (claim `staffId` równy `sid`) — nie cały personel.
  * Bez tokenów — te są w `StaffSecret`.
  */
 export interface StaffPrivate {

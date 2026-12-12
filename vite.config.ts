@@ -9,6 +9,7 @@ export default defineConfig({
     alias: {
       '@': path.resolve(__dirname, './src'),
       '@bookingapp/shared-types': path.resolve(__dirname, './packages/shared-types/src/index.ts'),
+      '@bookingapp/booking-core': path.resolve(__dirname, './packages/booking-core/src/index.ts'),
     },
   },
   server: {
