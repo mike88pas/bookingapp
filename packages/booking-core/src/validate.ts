@@ -51,7 +51,14 @@ export type ScheduleIssueCode =
   | 'type_unknown'
   | 'custom_without_ranges';
 
-export type IssueCode = ServiceIssueCode | ScheduleIssueCode;
+export type BusyIssueCode =
+  | 'busy_not_array'
+  | 'busy_entry_invalid'
+  | 'busy_range_invalid'
+  | 'busy_kind_unknown'
+  | 'busy_ref_invalid';
+
+export type IssueCode = ServiceIssueCode | ScheduleIssueCode | BusyIssueCode;
 
 export interface ValidationIssue<Code extends IssueCode = IssueCode> {
   /** Ścieżka pola w dokumencie, np. `variants[1].segments[0].durationMin`; `''` = cały dokument. */
@@ -335,5 +342,53 @@ export function validateAvailabilityException(
   } else if (doc.type !== 'closed') {
     error('type', 'type_unknown');
   }
+  return issues;
+}
+
+// ------------------------------------------------------------
+// Indeks zajętości dnia
+// ------------------------------------------------------------
+
+const BUSY_KINDS: readonly unknown[] = ['work', 'processing', 'block'];
+
+/**
+ * Sprawdza `DayIndex.busy` odczytane z bazy: lista wpisów z całkowitymi
+ * `startMin < endMin` w zakresie 0–1440, `kind` z listy i niepustym `ref`.
+ *
+ * Po co: `checkPlacement` po cichu pomija wpisy, których nie rozumie, więc
+ * zepsuty indeks wyglądałby jak wolny dzień. Serwer nie może wtedy zgadywać —
+ * dzień z błędami nie nadaje się do rezerwacji, dopóki `rebuildDayIndex` go
+ * nie odtworzy. Nakładanie się wpisów NIE jest błędem (wpis z panelu może
+ * leżeć na cudzym `processing`).
+ */
+export function validateBusy(value: unknown): ValidationIssue<BusyIssueCode>[] {
+  const issues: ValidationIssue<BusyIssueCode>[] = [];
+  const error = (path: string, code: BusyIssueCode) =>
+    issues.push({ path, code, severity: 'error' });
+  if (!Array.isArray(value)) {
+    error('busy', 'busy_not_array');
+    return issues;
+  }
+  value.forEach((entry: unknown, index) => {
+    const path = `busy[${index}]`;
+    if (!isRecord(entry)) {
+      error(path, 'busy_entry_invalid');
+      return;
+    }
+    const { startMin, endMin } = entry;
+    if (
+      typeof startMin !== 'number' ||
+      typeof endMin !== 'number' ||
+      !Number.isInteger(startMin) ||
+      !Number.isInteger(endMin) ||
+      startMin < 0 ||
+      endMin > MINUTES_PER_DAY ||
+      startMin >= endMin
+    ) {
+      error(path, 'busy_range_invalid');
+    }
+    if (!BUSY_KINDS.includes(entry.kind)) error(`${path}.kind`, 'busy_kind_unknown');
+    if (!isNonEmptyString(entry.ref)) error(`${path}.ref`, 'busy_ref_invalid');
+  });
   return issues;
 }

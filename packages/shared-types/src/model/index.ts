@@ -8,3 +8,4 @@ export * from './booking';
 export * from './paths';
 export * from './phone';
 export * from './createBooking';
+export * from './manageBooking';

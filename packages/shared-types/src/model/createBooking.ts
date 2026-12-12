@@ -28,7 +28,7 @@ export const CREATE_BOOKING_INPUT_LIMITS = {
   clientPhoneMax: 30,
   clientEmailMax: 254,
   clientNoteMax: 300,
-  idempotencyKeyMin: 16,
+  idempotencyKeyMin: 22,
   idempotencyKeyMax: 64,
 } as const;
 
@@ -72,11 +72,17 @@ export interface CreateBookingRequest {
   /** Zaznaczona zgoda z formularza. Musi być dokładnie `true`. */
   consent: boolean;
   /**
-   * Klucz idempotencji: losowy napis wygenerowany RAZ dla jednej próby
-   * rezerwacji (np. `crypto.randomUUID()`), 16–64 znaki z `[A-Za-z0-9_-]`.
-   * Ponowienie po błędzie sieci wysyła TEN SAM klucz — serwer zwraca wtedy
-   * tę samą wizytę i ten sam token zamiast tworzyć drugą. Nowy klucz dopiero
-   * po zmianie terminu, usługi albo numeru telefonu oraz po udanej rezerwacji.
+   * Klucz idempotencji: LOSOWY napis wygenerowany RAZ dla jednej próby
+   * rezerwacji — `crypto.randomUUID()` (36 znaków). Wymagania serwera:
+   * 22–64 znaki z `[A-Za-z0-9_-]`, co najmniej 10 różnych znaków (klucz
+   * z powtórzonej litery albo licznika jest odrzucany jako `invalid`).
+   * Ponowienie po błędzie sieci wysyła TEN SAM klucz z TYMI SAMYMI danymi —
+   * serwer zwraca wtedy tę samą wizytę i ten sam token zamiast tworzyć drugą.
+   * Nowy klucz jest potrzebny po KAŻDEJ zmianie usługi, wariantu, osoby,
+   * terminu albo numeru telefonu oraz po udanej rezerwacji: ten sam klucz
+   * z innymi danymi serwer odrzuca (`validation` / `idempotencyKey` /
+   * `invalid`). Klucz działa jak hasło do tokenu wizyty — nie zapisywać go
+   * trwale i nie wysyłać nigdzie poza tę funkcję.
    */
   idempotencyKey: string;
 }
@@ -169,7 +175,7 @@ export type CreateBookingErrorCode = (typeof CREATE_BOOKING_ERROR_CODES)[number]
  * | `service_not_bookable` | `failed-precondition` | usługi nie da się zarezerwować online; `reason`: `service_not_bookable` (brak usługi, nieaktywna, „na zapytanie"), `unknown_variant`, `invalid_service` | powrót do katalogu |
  * | `phone_limit_reached` | `failed-precondition` | limit aktywnych wizyt na numer | komunikat z liczbą |
  * | `online_booking_blocked` | `permission-denied` | numer ma wyłączoną rezerwację online; powodu nie podajemy | komunikat „zadzwoń do salonu" |
- * | `too_many_attempts` | `resource-exhausted` | limit zapytań (od zadania 6) | „spróbuj za kilka minut" |
+ * | `too_many_attempts` | `resource-exhausted` | limit zapytań: na adres, na numer telefonu albo godzinny limit rezerwacji online salonu | „Spróbuj ponownie za kilka minut." |
  * | `salon_unavailable` | `not-found` | brak salonu albo salon nieaktywny | komunikat ogólny |
  * | `try_again` | `aborted` | serwer nie rozstrzygnął rezerwacji przez tłok na tym samym dniu; nic nie zostało zapisane | ponowić z TYM SAMYM kluczem idempotencji |
  *
@@ -183,10 +189,11 @@ export type CreateBookingErrorDetails<EngineCode extends string = string> =
   | { code: 'service_not_bookable'; reason: EngineCode }
   | {
       code: 'phone_limit_reached';
-      /** `Tenant.bookingLimits.maxActiveBookingsPerPhone`. */
+      /**
+       * `Tenant.bookingLimits.maxActiveBookingsPerPhone` — liczba do komunikatu.
+       * Serwer celowo NIE podaje, ile wizyt ma dziś ten numer.
+       */
       limit: number;
-      /** Ile przyszłych wizyt ma dziś ten numer (≥ `limit`) — liczba do komunikatu. */
-      activeCount: number;
     }
   | { code: 'online_booking_blocked' }
   | { code: 'too_many_attempts' }

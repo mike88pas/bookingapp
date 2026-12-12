@@ -14,8 +14,13 @@ const OTHER_KEY = 'inny-klucz-do-testow-jednostkowych-0000000001';
 const PHONE = '+48500000001';
 
 describe('clientIdFor', () => {
-  it('to HMAC-SHA256 z `tenantId|telefon` zapisany szesnastkowo', () => {
-    const expected = createHmac('sha256', KEY).update('salon-a|+48500000001').digest('hex');
+  it('to HMAC-SHA256 z `tenantId|telefon` podkluczem `client-id`, zapisany szesnastkowo', () => {
+    const subKey = createHmac('sha256', KEY).update('bookingapp/client-id/v1').digest();
+    const expected = createHmac('sha256', subKey).update('salon-a|+48500000001').digest('hex');
+    // Nie jest to HMAC samym kluczem głównym.
+    expect(expected).not.toBe(
+      createHmac('sha256', KEY).update('salon-a|+48500000001').digest('hex'),
+    );
     expect(clientIdFor('salon-a', PHONE, KEY)).toBe(expected);
     expect(expected).toMatch(/^[0-9a-f]{64}$/);
   });

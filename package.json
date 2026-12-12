@@ -20,7 +20,7 @@
     "functions:install": "npm --prefix functions ci",
     "functions:build": "npm --prefix functions run build",
     "types:build": "npm run build --workspace=@bookingapp/shared-types",
-    "emulators": "firebase emulators:start",
+    "emulators": "npm run functions:build && firebase emulators:start",
     "seed:emulator": "node --import ./scripts/seed/register-ts-resolver.mjs scripts/seed/seed-emulator.ts",
     "deploy:dev": "firebase deploy --project bookingapp-dev",
     "deploy:prod": "node -e \"console.error('Wdrozenie na prod jest zablokowane do F4: nowe reguly Firestore wymagaja nowej aplikacji i danych salonu. Patrz docs/backlog.md.'); process.exit(1)\""

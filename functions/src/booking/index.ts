@@ -4,4 +4,4 @@
 //
 // firebase-admin is initialized in src/index.ts (lib/index.js), which
 // lib/main.js always loads first; both bundles share one firebase-admin.
-export { createBooking } from './createBooking';
+export { cancelBooking, createBooking, getBooking, rescheduleBooking } from './callables';

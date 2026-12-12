@@ -31,6 +31,7 @@ describe('publiczne API pakietu', () => {
         'slotStarts',
         'subtractRanges',
         'validateAvailabilityException',
+        'validateBusy',
         'validateService',
         'validateWeeklyAvailability',
         'variantDurationMin',

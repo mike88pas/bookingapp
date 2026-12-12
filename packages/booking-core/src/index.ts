@@ -50,10 +50,12 @@ export type {
 export {
   hasErrors,
   validateAvailabilityException,
+  validateBusy,
   validateService,
   validateWeeklyAvailability,
 } from './validate';
 export type {
+  BusyIssueCode,
   IssueCode,
   ScheduleIssueCode,
   ServiceIssueCode,

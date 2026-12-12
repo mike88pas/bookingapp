@@ -1,11 +1,17 @@
 // Domain errors of the booking functions. No firebase-functions import here:
 // the transaction logic stays testable without the callable layer, and the
-// wrapper (createBooking.ts) maps these to HttpsError.
+// layer above (handlers.ts, callables.ts) maps these to HttpsError.
 import type { BookingRefusalCode } from '@bookingapp/booking-core';
 import type { Model } from '@bookingapp/shared-types';
 
 /** `details` of a createBooking error, with engine codes from booking-core. */
-export type BookingErrorDetails = Model.CreateBookingErrorDetails<BookingRefusalCode>;
+export type CreateErrorDetails = Model.CreateBookingErrorDetails<BookingRefusalCode>;
+/** `details` of a getBooking / cancelBooking / rescheduleBooking error. */
+export type ManageErrorDetails = Model.ManageBookingErrorDetails<BookingRefusalCode>;
+/** `details` of any booking function. */
+export type BookingErrorDetails = CreateErrorDetails | ManageErrorDetails;
+/** Every `details.code` of the booking functions. */
+export type BookingErrorCode = Model.CreateBookingErrorCode | Model.ManageBookingErrorCode;
 
 /**
  * A refusal that the client is told about. `details` never contains personal
@@ -45,7 +51,9 @@ export const STATUS_BY_CODE = {
   too_many_attempts: 'resource-exhausted',
   salon_unavailable: 'not-found',
   try_again: 'aborted',
-} as const satisfies Record<Model.CreateBookingErrorCode, string>;
+  booking_not_found: 'not-found',
+  change_not_allowed: 'failed-precondition',
+} as const satisfies Record<BookingErrorCode, string>;
 
 /** Engine refusals that mean "this service cannot be booked online at all". */
 const SERVICE_REFUSALS: readonly BookingRefusalCode[] = [

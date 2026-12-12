@@ -167,6 +167,15 @@ service cloud.firestore {
         && (!changed.hasAny(['updatedAt']) || after.updatedAt == request.time);
     }
 
+    // ---------- liczniki limitu zapytań ----------
+
+    // Liczniki funkcji rezerwacji (functions/src/booking/rateLimit.ts). Pisze
+    // i czyta wyłącznie serwer. Bez tej reguły kolekcja i tak byłaby zamknięta
+    // (domyślna odmowa) — jest tu jawnie, żeby nikt nie otworzył jej przypadkiem.
+    match /rateLimits/{counterId} {
+      allow read, write: if false;
+    }
+
     // ---------- salon ----------
 
     match /tenants/{tid} {

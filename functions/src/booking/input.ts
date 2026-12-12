@@ -11,6 +11,7 @@ const LIMITS = Model.CREATE_BOOKING_INPUT_LIMITS;
 /** Document ids as they appear in paths: no slashes, no dots-only, bounded. */
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]+$/;
+const MIN_DISTINCT_KEY_CHARS = 10;
 /** Deliberately loose: one @, no spaces, a dot in the domain. */
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // eslint-disable-next-line no-control-regex
@@ -138,6 +139,11 @@ export function parseBookingInput(raw: unknown): BookingInput {
   }
   if (key.length < LIMITS.idempotencyKeyMin) fail('idempotencyKey', 'too_short');
   if (key.length > LIMITS.idempotencyKeyMax) fail('idempotencyKey', 'too_long');
+  // The key is a credential for the manage token of the visit it created, so
+  // it has to look random: "aaaaaaaaaaaaaaaaaaaaaa" or a zero-padded counter
+  // is refused. A UUID has at least 10 distinct characters in practice
+  // (17 symbols drawn 32 times).
+  if (new Set(key).size < MIN_DISTINCT_KEY_CHARS) fail('idempotencyKey', 'invalid');
 
   return {
     tenantId,

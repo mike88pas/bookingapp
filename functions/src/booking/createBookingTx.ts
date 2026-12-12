@@ -22,10 +22,12 @@ import type {
   WithFieldValue,
 } from 'firebase-admin/firestore';
 import {
+  hasErrors,
   isValidDate,
   MINUTES_PER_DAY,
   planBooking,
   planBookingAnyStaff,
+  validateBusy,
   zonedToInstant,
 } from '@bookingapp/booking-core';
 import type { BookingAttemptResult, StaffDocs } from '@bookingapp/booking-core';
@@ -39,13 +41,19 @@ const { paths } = Model;
 const MS_PER_MINUTE = 60_000;
 /** Same cap as `validService` in firestore.rules. */
 const MAX_CANDIDATES = 20;
-const STAFF_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
-const BUSY_KINDS: readonly string[] = ['work', 'processing', 'block'];
+export const STAFF_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 /** gRPC ABORTED: the transaction lost to concurrent writers on every attempt. */
-const GRPC_ABORTED = 10;
+export const GRPC_ABORTED = 10;
+
+/**
+ * Sink for warnings about data that was skipped or cleaned up. Fields are ids,
+ * codes and counts only - never personal data.
+ */
+export type WarnFn = (event: string, fields: Record<string, unknown>) => void;
 
 export interface CreateBookingDeps {
   db: Firestore;
+  warn?: WarnFn;
   /** Booking HMAC key (see identifiers.ts). */
   hmacKey: string;
   /** Server clock in ms; a parameter only for tests. Never taken from the request. */
@@ -75,17 +83,17 @@ export interface CreateBookingOutcome {
   };
 }
 
-interface TenantSettings {
+export interface TenantSettings {
   timezone: string;
   limits: Model.BookingLimits;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** The salon document is written by the server only, so a bad one is a config error. */
-function readTenant(snap: DocumentSnapshot): TenantSettings {
+export function readTenant(snap: DocumentSnapshot): TenantSettings {
   const data = snap.data();
   if (!snap.exists || !data || data.active !== true) {
     throw new BookingError({ code: 'salon_unavailable' });
@@ -122,49 +130,47 @@ function readTenant(snap: DocumentSnapshot): TenantSettings {
 }
 
 /**
- * `DayIndex.busy` of a day document. A missing document is an empty day. A
- * malformed one fails closed: guessing which minutes are free could double
- * book, and `rebuildDayIndex` can restore the index from bookings.
+ * `DayIndex.busy` of a day document, or `null` when the document cannot be
+ * trusted (`validateBusy` from booking-core). A missing document is an empty
+ * day. Callers must fail closed on `null`: guessing which minutes are free
+ * could double book, and `rebuildDayIndex` can restore the index.
  */
-function readBusy(snap: DocumentSnapshot): Model.BusyInterval[] {
+export function tryReadBusy(snap: DocumentSnapshot): Model.BusyInterval[] | null {
   if (!snap.exists) return [];
   const busy: unknown = snap.get('busy');
-  if (!Array.isArray(busy)) throw new BookingConfigError('day_index_invalid');
-  return busy.map((entry: unknown) => {
-    if (
-      !isRecord(entry) ||
-      !Number.isInteger(entry.startMin) ||
-      !Number.isInteger(entry.endMin) ||
-      (entry.startMin as number) < 0 ||
-      (entry.endMin as number) > MINUTES_PER_DAY ||
-      (entry.startMin as number) >= (entry.endMin as number) ||
-      typeof entry.kind !== 'string' ||
-      !BUSY_KINDS.includes(entry.kind) ||
-      typeof entry.ref !== 'string' ||
-      entry.ref === ''
-    ) {
-      throw new BookingConfigError('day_index_invalid');
-    }
-    return {
-      startMin: entry.startMin as number,
-      endMin: entry.endMin as number,
-      kind: entry.kind as Model.BusyKind,
-      ref: entry.ref,
-    };
-  });
+  if (hasErrors(validateBusy(busy))) return null;
+  return (busy as Model.BusyInterval[]).map(({ startMin, endMin, kind, ref }) => ({
+    startMin,
+    endMin,
+    kind,
+    ref,
+  }));
+}
+
+/** As `tryReadBusy`, but a broken index is a `BookingConfigError`. */
+export function readBusy(snap: DocumentSnapshot): Model.BusyInterval[] {
+  const busy = tryReadBusy(snap);
+  if (busy === null) throw new BookingConfigError('day_index_invalid');
+  return busy;
 }
 
 /**
  * `Client.upcomingBookings` without malformed and past entries. An entry is
  * "upcoming" until the visit ends, in the salon's time zone.
  */
-function upcomingOf(
+export function upcomingOf(
   card: DocumentData | undefined,
   timezone: string,
   now: number,
+  /** Called with the number of malformed entries that were dropped (if any). */
+  onMalformed?: (count: number) => void,
 ): Model.ClientUpcomingBooking[] {
   const list: unknown = card?.upcomingBookings;
-  if (!Array.isArray(list)) return [];
+  if (!Array.isArray(list)) {
+    if (card !== undefined && list !== undefined) onMalformed?.(1);
+    return [];
+  }
+  let malformed = 0;
   const result: Model.ClientUpcomingBooking[] = [];
   for (const entry of list as unknown[]) {
     if (
@@ -177,6 +183,7 @@ function upcomingOf(
       (entry.endMin as number) < 0 ||
       (entry.endMin as number) > MINUTES_PER_DAY
     ) {
+      malformed += 1;
       continue;
     }
     const endMin = entry.endMin as number;
@@ -184,11 +191,12 @@ function upcomingOf(
       result.push({ bookingId: entry.bookingId, date: entry.date, endMin });
     }
   }
+  if (malformed > 0) onMalformed?.(malformed);
   return result;
 }
 
 /** Ids of the people who may perform the service, straight from the raw document. */
-function candidateIds(service: DocumentData): string[] {
+export function candidateIds(service: DocumentData): string[] {
   const ids: unknown = service.staffIds;
   if (!Array.isArray(ids)) return [];
   const unique = new Set<string>();
@@ -208,8 +216,10 @@ interface Candidate extends StaffDocs {
 function replayResponse(
   stored: DocumentData,
   expected: { bookingId: string; clientId: string; manageToken: string },
+  input: BookingInput,
   tenant: TenantSettings,
   service: DocumentData | undefined,
+  now: number,
 ): Model.CreateBookingResponse {
   // A different client can never derive this id, and the hash only differs
   // after a key rotation - in both cases refuse rather than hand out a token.
@@ -226,6 +236,25 @@ function replayResponse(
   }
   const startAt: unknown = stored.startAt;
   if (!(startAt instanceof Timestamp)) throw new BookingConfigError('stored_booking_invalid');
+  // A retry repeats the SAME request. The same key with another service,
+  // variant, person or time is a client bug (the key must be new for every
+  // new attempt) and must not be answered with a visit the client did not
+  // ask for. "Any person" matches whoever was assigned.
+  if (
+    stored.serviceId !== input.serviceId ||
+    stored.variantId !== input.variantId ||
+    stored.date !== input.date ||
+    stored.startMin !== input.startMin ||
+    !(input.staffId === null || input.staffId === stored.staffId)
+  ) {
+    throw new BookingError({ code: 'validation', field: 'idempotencyKey', issue: 'invalid' });
+  }
+  // The idempotency key works as a credential for the manage token. It is
+  // useful only while the answer to the original request may still be on its
+  // way; once the visit has started the token is no longer handed out.
+  if (startAt.toMillis() <= now) {
+    throw new BookingError({ code: 'validation', field: 'idempotencyKey', issue: 'invalid' });
+  }
   const note: unknown = service?.preVisitNote;
   return {
     bookingId: expected.bookingId,
@@ -294,8 +323,10 @@ export async function createBookingInFirestore(
           const response = replayResponse(
             stored,
             { bookingId, clientId, manageToken },
+            input,
             tenant,
             serviceDoc,
+            now,
           );
           return {
             response,
@@ -328,12 +359,22 @@ export async function createBookingInFirestore(
         const snaps = refs.length > 0 ? await tx.getAll(...refs) : [];
 
         const candidates: Candidate[] = [];
+        let brokenDays = 0;
         staffIds.forEach((sid, i) => {
           const [staffSnap, weeklySnap, exceptionSnap, daySnap] = snaps.slice(i * 4, i * 4 + 4);
           const staff = staffSnap.data();
           // Missing or switched off = not a candidate (the engine does not see `Staff.active`).
           if (!staffSnap.exists || !staff || staff.active !== true) return;
           if (typeof staff.displayName !== 'string' || staff.displayName.trim() === '') return;
+          const busy = tryReadBusy(daySnap);
+          if (busy === null) {
+            // A broken index is never guessed around. For a chosen person the
+            // request fails; with "any person" only this candidate drops out.
+            deps.warn?.('day_index_invalid', { tenantId: tid, staffId: sid, date: input.date });
+            if (input.staffId !== null) throw new BookingConfigError('day_index_invalid');
+            brokenDays += 1;
+            return;
+          }
           candidates.push({
             staffId: sid,
             displayName: staff.displayName,
@@ -344,9 +385,13 @@ export async function createBookingInFirestore(
             // Raw documents on purpose: the engine validates them (finding W3).
             weekly: weeklySnap.exists ? weeklySnap.data() : null,
             exception: exceptionSnap.exists ? exceptionSnap.data() : null,
-            busy: readBusy(daySnap),
+            busy,
           });
         });
+        // Every active candidate has a broken index: nobody's day is known.
+        if (candidates.length === 0 && brokenDays > 0) {
+          throw new BookingConfigError('day_index_invalid');
+        }
 
         // ---------- decide ----------
         const attempt = {
@@ -390,14 +435,12 @@ export async function createBookingInFirestore(
         if (card?.onlineBookingBlocked === true) {
           throw new BookingError({ code: 'online_booking_blocked' });
         }
-        const upcoming = upcomingOf(card, tenant.timezone, now);
+        const upcoming = upcomingOf(card, tenant.timezone, now, (count) =>
+          deps.warn?.('upcoming_bookings_malformed', { tenantId: tid, bookingId, count }),
+        );
         const limit = tenant.limits.maxActiveBookingsPerPhone;
         if (upcoming.length >= limit) {
-          throw new BookingError({
-            code: 'phone_limit_reached',
-            limit,
-            activeCount: upcoming.length,
-          });
+          throw new BookingError({ code: 'phone_limit_reached', limit });
         }
 
         // ---------- write ----------
@@ -450,14 +493,12 @@ export async function createBookingInFirestore(
           { bookingId, date: input.date, endMin: plan.endMin },
         ];
         if (card) {
-          // A returning client: the card keeps what the staff entered (name,
-          // notes); an e-mail is added only when the card has none.
-          const hasEmail = typeof card.email === 'string' && card.email !== '';
-          tx.update(clientRef, {
-            upcomingBookings,
-            ...(!hasEmail && input.clientEmail !== undefined ? { email: input.clientEmail } : {}),
-            updatedAt: stamp,
-          });
+          // A returning client: the card keeps what is on it (name, e-mail,
+          // notes). The request is not verified - anyone can type someone
+          // else's phone number - so nothing from it is written onto an
+          // existing card. The e-mail typed now lives in `booking.clientEmail`;
+          // notifications (F4) must go to the e-mail OF THE BOOKING, not of the card.
+          tx.update(clientRef, { upcomingBookings, updatedAt: stamp });
         } else {
           const client: WithFieldValue<Model.Client> = {
             id: clientId,

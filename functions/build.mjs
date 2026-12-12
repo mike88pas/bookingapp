@@ -39,18 +39,25 @@ const external = Object.keys(pkg.dependencies ?? {});
 rmSync(resolve(dir, 'lib'), { recursive: true, force: true });
 
 /**
- * Are the booking functions (createBooking, later cancelBooking and
+ * Are the booking functions (createBooking, getBooking, cancelBooking,
  * rescheduleBooking) exported in the CLOUD?
  *
- * `false`: they exist only in the Functions emulator (which sets
- * FUNCTIONS_EMULATOR=true). A deploy sees `ping` alone, needs no secret and
- * does not touch Secret Manager.
+ * Decided at BUILD time by the environment variable
+ * BOOKING_FUNCTIONS_IN_CLOUD (exactly "true" switches it on; anything else,
+ * or no variable, is off). The value is baked into lib/main.js, so the deploy
+ * discovery and the cloud runtime always agree.
  *
- * Set to `true` ONLY after Michal agrees to enable the Secret Manager API
- * (task 8 of Sprint 2), and create the secret first:
+ * Off (default): the booking functions exist only in the Functions emulator
+ * (which sets FUNCTIONS_EMULATOR=true). A deploy sees `ping` alone, needs no
+ * secret and does not touch Secret Manager.
+ *
+ * On: ONLY after Michal agrees to enable the Secret Manager API (task 8 of
+ * Sprint 2). Create the secret first, then deploy with the variable set in
+ * the shell that runs the deploy (predeploy runs this script):
  *   firebase functions:secrets:set BOOKING_HMAC_KEY --project bookingapp-dev
+ *   BOOKING_FUNCTIONS_IN_CLOUD=true firebase deploy --only functions --project bookingapp-dev
  */
-const BOOKING_FUNCTIONS_IN_CLOUD = false;
+const BOOKING_FUNCTIONS_IN_CLOUD = process.env.BOOKING_FUNCTIONS_IN_CLOUD === 'true';
 
 const result = await build({
   absWorkingDir: dir,
@@ -97,8 +104,12 @@ writeFileSync(
     'process.setSourceMapsEnabled(true);',
     "const functions = { ...require('./index.js') };",
     '// Booking functions declare a secret - see BOOKING_FUNCTIONS_IN_CLOUD in build.mjs.',
-    `if (${BOOKING_FUNCTIONS_IN_CLOUD} || process.env.FUNCTIONS_EMULATOR === 'true') {`,
+    `const bookingInCloud = ${BOOKING_FUNCTIONS_IN_CLOUD};`,
+    "if (bookingInCloud || process.env.FUNCTIONS_EMULATOR === 'true') {",
     "  Object.assign(functions, require('./booking.js'));",
+    '} else {',
+    '  // Once per process start: makes a deploy without the booking functions visible in the logs.',
+    "  console.warn('Booking functions are NOT exported: built without BOOKING_FUNCTIONS_IN_CLOUD=true.');",
     '}',
     'module.exports = functions;',
     '',

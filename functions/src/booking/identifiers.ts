@@ -42,8 +42,8 @@ function hmac(key: string | Buffer, message: string): Buffer {
 }
 
 /**
- * Client card id (finding W4): HMAC-SHA256 over `tenantId + '|' + phoneE164`,
- * hex. Unlike a bare hash of the phone number it cannot be reversed by
+ * Client card id (finding W4): HMAC-SHA256 over `tenantId + '|' + phoneE164`
+ * with the `client-id` sub-key of the booking key, hex. Unlike a bare hash of the phone number it cannot be reversed by
  * hashing all phone numbers, and the same number gives unrelated ids in
  * different salons.
  */
@@ -52,11 +52,11 @@ export function clientIdFor(tenantId: string, phoneE164: string, key: string): s
   if (!/^\+[1-9]\d{7,14}$/.test(phoneE164)) {
     throw new RangeError('Cannot derive a client id: the phone number is not in E.164.');
   }
-  return hmac(requireKey(key), `${tenantId}|${phoneE164}`).toString('hex');
+  return hmac(subKey(key, 'client-id'), `${tenantId}|${phoneE164}`).toString('hex');
 }
 
-// The two derivations below use sub-keys, so that no input can make them
-// collide with a client id or with each other.
+// Every derivation uses its own sub-key, so that no input can make a client
+// id, a booking id and a manage token collide with each other.
 function subKey(key: string, purpose: string): Buffer {
   return hmac(requireKey(key), `bookingapp/${purpose}/v1`);
 }

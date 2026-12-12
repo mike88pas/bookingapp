@@ -4,7 +4,6 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { zonedToInstant } from '@bookingapp/booking-core';
 import { Model } from '@bookingapp/shared-types';
-import { createBookingInFirestore } from '../src/booking/createBookingTx';
 import { BookingConfigError } from '../src/booking/errors';
 import type { BookingErrorDetails } from '../src/booking/errors';
 import { clientIdFor, hashManageToken } from '../src/booking/identifiers';
@@ -18,6 +17,7 @@ import {
   closeDb,
   countDocs,
   DATE,
+  dumpDatabase,
   dayOf,
   db,
   expectConsistent,
@@ -248,7 +248,7 @@ describe('udana rezerwacja', () => {
         'variantId',
       ].sort(),
     );
-    const details = await refusal({ ...raw, idempotencyKey: 'inny-klucz-0000001' });
+    const details = await refusal({ ...raw, idempotencyKey: 'inny-klucz-proby-0000000001' });
     expect(details).toEqual({ code: 'slot_unavailable', reason: 'collision' });
   });
 });
@@ -298,6 +298,9 @@ describe('walidacja wejścia (przed transakcją)', () => {
     ['zgoda jako 1', { consent: 1 }, v('consent', 'invalid')],
     ['brak klucza idempotencji', { idempotencyKey: undefined }, v('idempotencyKey', 'required')],
     ['klucz za krótki', { idempotencyKey: 'abc' }, v('idempotencyKey', 'too_short')],
+    ['klucz 21 znaków', { idempotencyKey: 'abcdefghij-0123456789' }, v('idempotencyKey', 'too_short')],
+    ['klucz z jednej litery', { idempotencyKey: 'a'.repeat(36) }, v('idempotencyKey', 'invalid')],
+    ['klucz-licznik', { idempotencyKey: '0000000000000000000000000017' }, v('idempotencyKey', 'invalid')],
     ['klucz za długi', { idempotencyKey: 'a'.repeat(65) }, v('idempotencyKey', 'too_long')],
     ['klucz ze spacją', { idempotencyKey: 'klucz ze spacja 0001' }, v('idempotencyKey', 'invalid')],
   ];
@@ -631,7 +634,6 @@ describe('klientka: limit, blokada, powrót', () => {
     expect(await refusal(request({ startMin: hm(12) }))).toEqual({
       code: 'phone_limit_reached',
       limit: 3,
-      activeCount: 3,
     });
     // Ten sam numer w innym zapisie to ta sama klientka.
     expect(await refusal(request({ startMin: hm(12), clientPhone: '+48 500-000-001' }))).toMatchObject({
@@ -648,7 +650,6 @@ describe('klientka: limit, blokada, powrót', () => {
     expect(await refusal(request({ startMin: hm(12) }))).toEqual({
       code: 'phone_limit_reached',
       limit: 1,
-      activeCount: 1,
     });
   });
 
@@ -678,7 +679,6 @@ describe('klientka: limit, blokada, powrót', () => {
     expect(await refusal(request({ date: '2027-01-18', startMin: hm(11) }), { now: during })).toEqual({
       code: 'phone_limit_reached',
       limit: 3,
-      activeCount: 3,
     });
   });
 
@@ -761,8 +761,6 @@ describe('klientka: limit, blokada, powrót', () => {
       id: clientId,
       name: 'Alicja (stała klientka)',
       phone: '+48500000001',
-      // E-mail dopisany przy pierwszej rezerwacji, potem już nienadpisywany.
-      email: 'ala@example.test',
       notes: 'Notatka personelu.',
       allergyNotes: 'Notatka testowa o alergii.',
       noShowCount: 1,
@@ -777,6 +775,12 @@ describe('klientka: limit, blokada, powrót', () => {
     });
     expect(clients[0].updatedAt.toMillis()).toBeGreaterThan(createdAt.toMillis());
 
+    // Niezweryfikowany e-mail z formularza nie trafia na istniejącą kartę — żyje w rezerwacji.
+    expect(Object.keys(clients[0])).not.toContain('email');
+    expect((await bookingsOf()).map((b) => b.clientEmail).sort()).toEqual([
+      'ala@example.test',
+      'inny@example.test',
+    ]);
     // Rezerwacja pamięta imię wpisane w formularzu; alergie nigdy do niej nie trafiają.
     const bookings = await bookingsOf();
     expect(bookings.map((b) => b.clientName).sort()).toEqual(['Ala', 'Alicja T.']);
@@ -967,21 +971,117 @@ describe('idempotencja', () => {
     await d.doc(paths.client(SALON, client.id)).update({ upcomingBookings: [] });
 
     expect(await refusal(raw)).toEqual({ code: 'validation', field: 'idempotencyKey', issue: 'invalid' });
-    await book({ ...raw, idempotencyKey: 'calkiem-nowy-klucz-01' });
+    await book({ ...raw, idempotencyKey: 'calkiem-nowy-klucz-proby-01' });
     expect(await countDocs()).toEqual({ bookings: 2, clients: 1, days: 1 });
   });
 
-  it('token zależy od klucza serwera: bez niego nie da się go odtworzyć z danych w bazie', async () => {
+  it('ten sam klucz z innym terminem, usługą, wariantem albo osobą jest odrzucany, a wizyta zostaje', async () => {
+    const raw = request({ serviceId: 'wspolna', variantId: 'default', staffId: KINGA });
+    const first = await book(raw);
+    const before = await countDocs();
+    const invalidKey = { code: 'validation', field: 'idempotencyKey', issue: 'invalid' };
+
+    expect(await refusal({ ...raw, startMin: hm(12) })).toEqual(invalidKey);
+    expect(await refusal({ ...raw, date: '2027-01-18' })).toEqual(invalidKey);
+    expect(await refusal({ ...raw, serviceId: 'analiza' })).toEqual(invalidKey);
+    expect(await refusal({ ...raw, variantId: 'inny' })).toEqual(invalidKey);
+    expect(await refusal({ ...raw, staffId: AGA })).toEqual(invalidKey);
+
+    // „Dowolna osoba" pasuje do osoby, która została przypisana.
+    expect((await call({ ...raw, staffId: null })).response).toEqual(first);
+    expect(await countDocs()).toEqual(before);
+    expect((await bookingsOf())[0]).toMatchObject({ startMin: hm(10), date: DATE, staffId: KINGA });
+  });
+
+  it('po rozpoczęciu wizyty ponowienie nie wydaje już tokenu', async () => {
     const raw = request();
     const first = await call(raw);
-    const [booking] = await bookingsOf();
-    expect(booking.manageTokenHash).toBe(hashManageToken(first.response.manageToken));
-    expect(JSON.stringify(booking)).not.toContain(raw.idempotencyKey);
-    // Inny klucz serwera = inne id klientki, więc i inna (nowa) próba — tutaj kolizja terminu.
-    const otherKey = 'inny-klucz-serwera-do-testu-rotacji-0000000001';
+    // Minutę przed startem jeszcze tak…
+    const justBefore = zonedToInstant(DATE, hm(10), TZ) - 60_000;
+    expect((await call(raw, { now: justBefore })).response).toEqual(first.response);
+    // …równo ze startem i później już nie.
+    for (const now of [zonedToInstant(DATE, hm(10), TZ), zonedToInstant(DATE, hm(10), TZ) + 86_400_000]) {
+      expect(await refusal(raw, { now })).toEqual({
+        code: 'validation',
+        field: 'idempotencyKey',
+        issue: 'invalid',
+      });
+    }
+  });
+
+  it('w całej bazie nie ma tokenu ani klucza idempotencji — także po ponowieniu', async () => {
+    const raw = request({ clientEmail: 'alicja@example.test', clientNote: 'Uwaga testowa.' });
+    const first = await call(raw);
+    await call(raw);
+    const dump = await dumpDatabase();
+    expect(dump).toContain(first.response.bookingId);
+    expect(dump).toContain(hashManageToken(first.response.manageToken));
+    expect(dump).not.toContain(first.response.manageToken);
+    expect(dump).not.toContain(raw.idempotencyKey);
+  });
+});
+
+// ============================================================
+describe('zepsuty indeks dnia', () => {
+  const any = (overrides: Record<string, unknown> = {}) =>
+    request({ serviceId: 'wspolna', variantId: 'default', staffId: null, ...overrides });
+  const breakDay = (staffId: string) =>
+    db()
+      .doc(paths.day(SALON, staffId, DATE))
+      .set({ date: DATE, staffId, busy: [{ startMin: hm(11), endMin: hm(10), kind: 'work', ref: 'x' }] });
+
+  it('„dowolna osoba": kandydatka z zepsutym dniem jest pomijana z ostrzeżeniem bez danych osobowych', async () => {
+    await breakDay(KINGA);
+    const warnings: [string, Record<string, unknown>][] = [];
+    const outcome = await call(any(), { warn: (event, fields) => warnings.push([event, fields]) });
+    // Bez zepsutego indeksu wygrałaby Kinga (mniejsze `order`).
+    expect(outcome.response.staffId).toBe(AGA);
+    expect(warnings).toEqual([
+      ['day_index_invalid', { tenantId: SALON, staffId: KINGA, date: DATE }],
+    ]);
+    // Zepsutego dokumentu nikt nie „naprawia" po cichu.
+    expect((await dayOf(KINGA))!.busy).toEqual([
+      { startMin: hm(11), endMin: hm(10), kind: 'work', ref: 'x' },
+    ]);
+    await db().doc(paths.day(SALON, KINGA, DATE)).delete();
+  });
+
+  it('osoba wskazana albo jedyna kandydatka z zepsutym dniem → błąd serwera', async () => {
+    await breakDay(KINGA);
     await expect(
-      createBookingInFirestore({ db: db(), hmacKey: otherKey, now: () => NOW }, raw),
-    ).rejects.toMatchObject({ details: { code: 'slot_unavailable', reason: 'collision' } });
+      call(request({ serviceId: 'wspolna', variantId: 'default', staffId: KINGA })),
+    ).rejects.toBeInstanceOf(BookingConfigError);
+    // `analiza` wykonuje tylko Kinga.
+    await expect(
+      call(request({ serviceId: 'analiza', variantId: 'default', staffId: null })),
+    ).rejects.toBeInstanceOf(BookingConfigError);
+    // Obie kandydatki zepsute.
+    await breakDay(AGA);
+    await expect(call(any())).rejects.toBeInstanceOf(BookingConfigError);
+    expect(await countDocs()).toMatchObject({ bookings: 0, clients: 0 });
+    await db().doc(paths.day(SALON, KINGA, DATE)).delete();
+    await db().doc(paths.day(SALON, AGA, DATE)).delete();
+  });
+
+  it('zepsute wpisy upcomingBookings są zgłaszane liczbą, bez danych klientki', async () => {
+    const clientId = clientIdFor(SALON, '+48500000001', KEY);
+    await db()
+      .doc(paths.client(SALON, clientId))
+      .set({
+        id: clientId,
+        name: 'Testowa Alicja',
+        phone: '+48500000001',
+        noShowCount: 0,
+        onlineBookingBlocked: false,
+        source: 'panel',
+        upcomingBookings: [null, { bookingId: 'zla', date: 'jutro', endMin: 600 }],
+      });
+    const warnings: [string, Record<string, unknown>][] = [];
+    const outcome = await call(request(), { warn: (event, fields) => warnings.push([event, fields]) });
+    expect(warnings).toEqual([
+      ['upcoming_bookings_malformed', { tenantId: SALON, bookingId: outcome.response.bookingId, count: 2 }],
+    ]);
+    expect(JSON.stringify(warnings)).not.toContain(clientId);
   });
 });
 
@@ -1090,6 +1190,26 @@ describe('współbieżność', () => {
     expect(refused).toHaveLength(4);
     expect(refused.every((d) => d?.code === 'slot_unavailable' && d.reason === 'collision')).toBe(true);
     expect(await countDocs()).toEqual({ bookings: 2, clients: 2, days: 2 });
+  }, 60_000);
+
+  it('przegrana z tłokiem przy jednej próbie transakcji → try_again, nic nie zapisane, ponowienie przechodzi', async () => {
+    const starts = [hm(9), hm(10), hm(11), hm(12), hm(13), hm(14), hm(15), hm(16)];
+    const requests = starts.map((startMin, i) => request({ startMin, clientPhone: phone(60 + i) }));
+    const results = await Promise.allSettled(requests.map((raw) => call(raw, { maxAttempts: 1 })));
+    const ok = results.filter((r) => r.status === 'fulfilled').length;
+    const refused = results.flatMap((r) =>
+      r.status === 'rejected' ? [(r.reason as { details?: BookingErrorDetails }).details] : [],
+    );
+    console.log(`[try_again, maxAttempts 1, 8 terminów] sukcesy: ${ok}, try_again: ${refused.length}`);
+    // Bez ponawiania transakcji część prób musi przegrać z tłokiem — i tylko w ten sposób.
+    expect(refused.length).toBeGreaterThan(0);
+    expect(refused.every((d) => d?.code === 'try_again')).toBe(true);
+    // Przegrana niczego nie zostawia: tyle rezerwacji i kart, ile sukcesów.
+    expect(await countDocs()).toMatchObject({ bookings: ok, clients: ok });
+    await expectConsistent();
+    // Formularz ponawia z tym samym kluczem — po kolei wszystko przechodzi, bez duplikatów.
+    for (const raw of requests) await call(raw);
+    expect(await countDocs()).toEqual({ bookings: 8, clients: 8, days: 1 });
   }, 60_000);
 
   it('ta sama klientka równocześnie na 6 różnych terminów nie przekracza limitu 3', async () => {

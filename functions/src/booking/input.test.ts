@@ -73,9 +73,12 @@ describe('parseBookingInput', () => {
     expect(parseBookingInput({ ...valid, clientName: 'Al' }).clientName).toBe('Al');
     expect(parseBookingInput({ ...valid, clientName: 'A'.repeat(L.clientNameMax) })).toBeTruthy();
     expect(parseBookingInput({ ...valid, clientNote: 'x'.repeat(L.clientNoteMax) })).toBeTruthy();
-    expect(parseBookingInput({ ...valid, idempotencyKey: 'k'.repeat(16) })).toBeTruthy();
-    expect(parseBookingInput({ ...valid, idempotencyKey: 'k'.repeat(64) })).toBeTruthy();
-    expect(details({ ...valid, idempotencyKey: 'k'.repeat(15) })).toMatchObject({ issue: 'too_short' });
+    const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_-';
+    expect(alphabet).toHaveLength(64);
+    expect(parseBookingInput({ ...valid, idempotencyKey: alphabet.slice(0, 22) })).toBeTruthy();
+    expect(parseBookingInput({ ...valid, idempotencyKey: alphabet })).toBeTruthy();
+    expect(details({ ...valid, idempotencyKey: alphabet.slice(0, 21) })).toMatchObject({ issue: 'too_short' });
+    expect(details({ ...valid, idempotencyKey: `${alphabet}x` })).toMatchObject({ issue: 'too_long' });
     expect(details({ ...valid, clientNote: 'x'.repeat(L.clientNoteMax + 1) })).toMatchObject({
       field: 'clientNote',
       issue: 'too_long',
@@ -101,6 +104,19 @@ describe('parseBookingInput', () => {
     expect(details({ ...valid, ...overrides })).toEqual({ code: 'validation', field, issue });
   });
 
+  it('klucz idempotencji musi wyglądać na losowy: co najmniej 10 różnych znaków', () => {
+    const invalid = { code: 'validation', field: 'idempotencyKey', issue: 'invalid' };
+    expect(details({ ...valid, idempotencyKey: 'a'.repeat(36) })).toEqual(invalid);
+    expect(details({ ...valid, idempotencyKey: 'abcabcabcabcabcabcabcabcabc' })).toEqual(invalid);
+    expect(details({ ...valid, idempotencyKey: '000000000000000000000000001234567' })).toEqual(invalid);
+    // dokładnie 10 różnych znaków przechodzi
+    expect(parseBookingInput({ ...valid, idempotencyKey: '0123456789012345678901' })).toBeTruthy();
+    // crypto.randomUUID() z przeglądarki przechodzi zawsze
+    for (let i = 0; i < 200; i += 1) {
+      expect(parseBookingInput({ ...valid, idempotencyKey: crypto.randomUUID() })).toBeTruthy();
+    }
+  });
+
   it('minuta poza siatką przechodzi walidację — o siatce salonu decyduje silnik', () => {
     expect(parseBookingInput({ ...valid, startMin: 605 }).startMin).toBe(605);
   });
@@ -119,7 +135,11 @@ describe('parseBookingInput', () => {
 
 describe('kody błędów', () => {
   it('każdy kod z kontraktu ma status callable', () => {
-    expect(Object.keys(STATUS_BY_CODE).sort()).toEqual([...Model.CREATE_BOOKING_ERROR_CODES].sort());
+    expect(Object.keys(STATUS_BY_CODE).sort()).toEqual(
+      [
+        ...new Set([...Model.CREATE_BOOKING_ERROR_CODES, ...Model.MANAGE_BOOKING_ERROR_CODES]),
+      ].sort(),
+    );
   });
 
   it('odmowy silnika dzielą się na „usługa" i „termin"', () => {

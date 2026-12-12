@@ -1121,3 +1121,42 @@ describe('domyślna odmowa', () => {
     });
   });
 });
+
+// Liczniki limitu zapytań funkcji rezerwacji (functions/src/booking/rateLimit.ts):
+// pisze i czyta je wyłącznie serwer (Admin SDK omija reguły).
+describe('liczniki limitu zapytań (rateLimits)', () => {
+  const COUNTER = 'rateLimits/0123456789abcdef0123456789abcdef_2795000';
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(COUNTER).set({ rule: 'create-ip', count: 3 });
+    });
+  });
+
+  const ACTORS: Actor[] = [...EVERYONE, 'właścicielka B', 'personel A (staff bez staffId)'];
+
+  it.each(ACTORS)('%s: nie czyta, nie listuje i nie zapisuje', async (actor) => {
+    const d = db(actor);
+    await assertFails(d.doc(COUNTER).get());
+    await assertFails(d.collection('rateLimits').get());
+    await assertFails(d.collection('rateLimits').where('rule', '==', 'create-ip').get());
+    await assertFails(d.collection('rateLimits').limit(1).get());
+    await assertFails(d.doc(COUNTER).update({ count: 0 }));
+    await assertFails(d.doc(COUNTER).set({ rule: 'create-ip', count: 0 }));
+    await assertFails(d.doc(COUNTER).delete());
+    await assertFails(d.doc('rateLimits/nowy').set({ rule: 'create-ip', count: 1 }));
+    await assertFails(
+      d.doc(COUNTER).update({ count: firebase.firestore.FieldValue.increment(-100) }),
+    );
+  });
+
+  it('licznik pozostaje nietknięty po próbach z przeglądarki', async () => {
+    for (const actor of ACTORS) {
+      await assertFails(db(actor).doc(COUNTER).delete());
+    }
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const snap = await ctx.firestore().doc(COUNTER).get();
+      expect(snap.data()).toEqual({ rule: 'create-ip', count: 3 });
+    });
+  });
+});

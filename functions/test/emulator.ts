@@ -1,14 +1,15 @@
 // Wspólne zaplecze testów funkcji wobec emulatora Firestore (`npm run test:functions`).
 // Dane są zmyślone: żadnych realnych nazwisk ani numerów telefonów.
+import { randomUUID } from 'node:crypto';
 import { deleteApp, initializeApp } from 'firebase-admin/app';
 import type { App } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import type { DocumentData, Firestore } from 'firebase-admin/firestore';
+import type { CollectionReference, DocumentData, Firestore } from 'firebase-admin/firestore';
 import { expect } from 'vitest';
 import { busyForVisit, listDaySlots, zonedToInstant } from '@bookingapp/booking-core';
 import { Model } from '@bookingapp/shared-types';
 import { createBookingInFirestore } from '../src/booking/createBookingTx';
-import type { CreateBookingOutcome } from '../src/booking/createBookingTx';
+import type { CreateBookingOutcome, WarnFn } from '../src/booking/createBookingTx';
 import { BookingError } from '../src/booking/errors';
 import type { BookingErrorDetails } from '../src/booking/errors';
 import { EMULATOR_HMAC_KEY } from '../src/booking/identifiers';
@@ -200,7 +201,6 @@ export async function seedSalons(): Promise<void> {
 
 // ---------- żądania ----------
 
-let sequence = 0;
 
 /** Fikcyjny numer z puli 500 000 xxx. */
 export function phone(n: number): string {
@@ -211,7 +211,6 @@ export function phone(n: number): string {
 export function request(
   overrides: Partial<Record<keyof Model.CreateBookingRequest, unknown>> = {},
 ): Model.CreateBookingRequest {
-  sequence += 1;
   return {
     tenantId: SALON,
     serviceId: 'strzyzenie',
@@ -222,7 +221,8 @@ export function request(
     clientName: 'Testowa Alicja',
     clientPhone: phone(1),
     consent: true,
-    idempotencyKey: `test-key-${String(sequence).padStart(8, '0')}`,
+    // Jak w formularzu: losowy UUID na każdą próbę.
+    idempotencyKey: randomUUID(),
     ...overrides,
   } as Model.CreateBookingRequest;
 }
@@ -230,6 +230,7 @@ export function request(
 export interface CallOptions {
   now?: number;
   maxAttempts?: number;
+  warn?: WarnFn;
 }
 
 export function call(raw: unknown, options: CallOptions = {}): Promise<CreateBookingOutcome> {
@@ -239,6 +240,7 @@ export function call(raw: unknown, options: CallOptions = {}): Promise<CreateBoo
       hmacKey: KEY,
       now: () => options.now ?? NOW,
       ...(options.maxAttempts !== undefined ? { maxAttempts: options.maxAttempts } : {}),
+      ...(options.warn ? { warn: options.warn } : {}),
     },
     raw,
   );
@@ -411,4 +413,18 @@ export async function expectConsistent(tid: string = SALON, now: number = NOW): 
     expect(actual, `upcomingBookings klientki ${client.id}`).toEqual(expected);
     expect(client.phone).toMatch(/^\+\d{8,15}$/);
   }
+}
+
+/** Cała zawartość bazy emulatora (wszystkie kolekcje, rekurencyjnie) jako jeden napis. */
+export async function dumpDatabase(): Promise<string> {
+  const out: Record<string, DocumentData> = {};
+  const visit = async (collection: CollectionReference): Promise<void> => {
+    for (const ref of await collection.listDocuments()) {
+      const snap = await ref.get();
+      if (snap.exists) out[ref.path] = snap.data()!;
+      for (const sub of await ref.listCollections()) await visit(sub);
+    }
+  };
+  for (const root of await db().listCollections()) await visit(root);
+  return JSON.stringify(out);
 }

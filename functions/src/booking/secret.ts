@@ -12,8 +12,18 @@ import { EMULATOR_HMAC_KEY, MIN_HMAC_KEY_LENGTH } from './identifiers';
  *   firebase functions:secrets:set BOOKING_HMAC_KEY --project <project>
  * with a random value, e.g. `openssl rand -base64 48`.
  *
- * NEVER rotate it casually: every client id is derived from it, so a new key
- * detaches returning clients from their cards and invalidates manage links.
+ * NEVER rotate it casually. What a new key does:
+ * - client ids change: a returning client no longer finds her card (a second
+ *   card is created, the limit per phone number and the online-booking block
+ *   start from zero);
+ * - retries stop working: a request repeated with an old idempotency key is
+ *   treated as a new booking attempt;
+ * - request-limit counters start from zero.
+ * Existing manage links keep working - a link is verified against the stored
+ * SHA-256 of the token, without the key.
+ * A rotation therefore needs a migration script that re-keys the client
+ * cards (new id from the phone on the card, `clientId` in bookings rewritten)
+ * in the same maintenance window. No such script exists yet.
  */
 export const BOOKING_HMAC_KEY = defineSecret('BOOKING_HMAC_KEY');
 
