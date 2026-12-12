@@ -20,6 +20,11 @@ Uzupełnienia Michała (2026-12-11, po seedzie):
 - **D7** Godziny 9:00–18:00; jedna myjka i jedno miejsce konsultacji — bez blokady zasobów w v1.
 - Dane salonu z ulotki: `docs/salon-atelier-nouve.md`.
 
+Zmiany po Sprincie 1 (2026-12-12):
+- **D8** (Michał, 2026-12-12) Functions działają na **Node 24** (`nodejs24`), nie na Node 22 — `nodejs22` jest przestarzały od 2027-04-30, `nodejs24` wspierany do 2028-04-30.
+- Ustalenia techniczne Sprintu 1 wpisane w punkty 1, 2, 9 i 10 architektury: role `owner`/`staff` z claimem `staffId`, trzy poziomy danych personelu, `startAt`/`endAt` jako pola pochodne, tor wdrażania funkcji.
+- Pytania do Kingi i Agi (20 pytań z `docs/model-uslug.md`) Michał wysyła sam.
+
 ## Zespół agentów (wzorzec FormaOS / Monolith)
 
 Nowe pliki w `~/bookingapp/.claude/agents/`:
@@ -38,15 +43,20 @@ Planowanie w tej sesji wykonali: 2× Explore (kod, agenci/pamięć) i architekt 
 
 ## Architektura — kluczowe rozstrzygnięcia
 
-1. **Dane w podkolekcjach `tenants/{tid}/...`** + `{tenantId, role}` w custom claims Auth. Reguły oparte na ścieżce usuwają obecne błędy. Prod nie ma danych, więc migracja jest teraz najtańsza.
-2. **Rezerwacja wyłącznie przez callable Cloud Functions** (`createBooking`, `cancelBooking`, `rescheduleBooking` — także ręczne wpisy i blokady z panelu). Cena i czas czytane po stronie serwera.
+1. **Dane w podkolekcjach `tenants/{tid}/...`** + `{tenantId, role, staffId?}` w custom claims Auth. Reguły oparte na ścieżce usuwają obecne błędy. Prod nie ma danych, więc migracja jest teraz najtańsza. Doprecyzowane w Sprincie 1 (2026-12-12):
+   - **Role:** `owner` zarządza salonem (usługi, kategorie, dodawanie osób, profile i grafiki wszystkich); `staff` edytuje wyłącznie własny profil i własny grafik, rozpoznawany po claimie `staffId` (id dokumentu `staff/{sid}`). Konto `staff` bez `staffId` nie ma własnego grafiku. Twarde usuwanie personelu jest zabronione (wyłączanie przez `active`). Odebranie roli wymaga unieważnienia tokenów (`revokeRefreshTokens`) — do zrobienia razem z zarządzaniem personelem w F2.
+   - **Trzy poziomy danych personelu:** `staff/{sid}` — publiczny (imię, podpis, bio, zdjęcie, kolejność, aktywność); `staffPrivate/{sid}` — e-mail logowania, telefon, ustawienia powiadomień; czyta `owner` albo sama osoba; `staffSecrets/{sid}` — tokeny integracji; bez dostępu z przeglądarki dla kogokolwiek, wyłącznie serwer.
+   - **Dokumenty publiczne** (salon, personel, kategorie, usługi, grafiki, dokumenty dni) mają w regułach listę dozwolonych pól i limity rozmiaru. Dokument salonu jest publicznie listowalny, więc nie może zawierać niczego prywatnego.
+   - Ścieżki mają jedno źródło: `paths` w `packages/shared-types/src/model/paths.ts`.
+2. **Rezerwacja wyłącznie przez callable Cloud Functions** (`createBooking`, `cancelBooking`, `rescheduleBooking` — także ręczne wpisy i blokady z panelu). Cena i czas czytane po stronie serwera. Źródłem prawdy o terminie są `date` + `startMin`/`endMin` w strefie salonu; **`startAt`/`endAt` to pola pochodne, wyliczane wyłącznie przez serwer** jedną funkcją `zonedToInstant(date, minute, tz)` z `booking-core` — nigdy nie przychodzą z przeglądarki ani nie są liczone drugim sposobem. Każda mutacja rezerwacji aktualizuje w jednej transakcji rezerwację, dokument dnia i kartę klientki. Dokumenty usług i grafików czytane w transakcji są walidowane schematem po stronie serwera. Każda funkcja publiczna ma App Check, limit zapytań i walidację wejścia.
 3. **Blokada podwójnej rezerwacji:** dokument `tenants/{tid}/staff/{sid}/days/{YYYY-MM-DD}` z listą `busy[{startMin,endMin,kind,ref}]`, aktualizowany w transakcji razem z rezerwacją. Jest publicznie czytelny i bez danych osobowych, więc służy też do pokazywania wolnych terminów. Rezerwacje pozostają źródłem prawdy; skrypt `rebuildDayIndex` odtwarza indeks.
 4. **Wspólny silnik `packages/booking-core`** (czysty TS, używany w przeglądarce i w Functions): siatka 15 min, prawdziwe wykrywanie nakładania, bufory, jawna strefa Europe/Warsaw, minimalne wyprzedzenie i horyzont rezerwacji.
 5. **Model usług pod salon:** `staffIds[]` (usługa → wiele osób), kategorie, `variants[]` (włosy krótkie/średnie/długie z własnym czasem i ceną „od"), `segments[]` (praca/przerwa na kolor/praca — w v1 przerwę może wypełnić tylko personel), `bookingMode: 'instant' | 'request'` (np. przedłużanie, metamorfozy na zapytanie).
 6. **Nieprzyjścia bez płatności:** link „Potwierdzam / Odwołuję" w przypomnieniu, licznik nieprzyjść na karcie klientki, limit aktywnych rezerwacji na numer, flaga blokady rezerwacji online. App Check + limit zapytań przeciw spamowi.
 7. **Motywy per salon:** tokeny Tailwind v4 `@theme` + `[data-theme]`; komponenty MMA przeniesione do leniwie ładowanego `src/themes/cage/`.
 8. **Strona-wizytówka jako osobny statyczny serwis** (Astro, `sites/nouve`) na domenie salonu, z cennikiem pobieranym z Firestore przy budowaniu i danymi strukturalnymi `HairSalon`. Rezerwacja na `rezerwacja.<domena>` (wspólna aplikacja, salon rozpoznawany po hoście; `/b/:slug` jako zapas). Panel na centralnej domenie aplikacji.
-9. **Aktualizacje zależności tylko blokujące:** Node 22 dla Functions, `firebase-functions`, `firebase-admin`. Stripe zostaje na 17 (uśpiony kod).
+9. **Aktualizacje zależności tylko blokujące:** Node 24 dla Functions (D8; pierwotnie Node 22), `firebase-functions`, `firebase-admin` (aktualizacja na wejściu F1). Stripe zostaje na 17 (uśpiony kod).
+10. **Tor wdrażania funkcji** (Sprint 1, commit `7858977`): `functions` jest **poza workspaces npm** i ma własny `package-lock.json` (po `npm install` trzeba `npm run functions:install`); kod funkcji razem z pakietami workspace (`shared-types`, `booking-core`) jest **bundlowany esbuildem** (`functions/build.mjs`) do jednego pliku, bo zależność workspace nie dociera do Cloud Build; `predeploy` robi typecheck i build. Wynika z tego: ciężkie pakiety ładujemy leniwie, sekret deklarujemy w module ładowanym tylko przez funkcję, która go używa. `npm run deploy:prod` jest zablokowany do F4 — pełne wdrożenie z nowymi regułami bez nowej aplikacji i danych wyłączyłoby stronę.
 
 ## Fazy
 
@@ -62,11 +72,13 @@ Planowanie w tej sesji wykonali: 2× Explore (kod, agenci/pamięć) i architekt 
 - ESLint, vitest, emulator Firebase; aktualizacja runtime.
 - Przepisanie `packages/shared-types/src/index.ts` (`Staff` zamiast `TrainerProfile`, nowe pola `Service` i `Tenant`), `firestore.rules`, skrypt seed/migracji `milosz-mma`.
 - **Weryfikacja:** testy reguł w emulatorze (anonim nie czyta rezerwacji ani klientek, brak dostępu między salonami); strona MMA działa na nowych ścieżkach.
+- **Stan 2026-12-12: zamknięte warunkowo.** Spełnione w emulatorze i dla funkcji `ping` na dev (Node 24, kod z `shared-types`). Przeniesione do F1 jako kryteria wdrożenia na dev: wywołanie funkcji z prawdziwej przeglądarki, wdrożenie z sekretem, nowe reguły i dane na `bookingapp-dev`. Szczegóły w `docs/backlog.md`.
 
 ### F1 — Rdzeń rezerwacji
 - `packages/booking-core` zastępuje `src/lib/slots.ts`; `functions/src/booking/{createBooking,cancelBooking,rescheduleBooking}.ts`; przeróbka `src/lib/booking.ts`, `src/pages/public/TenantPage.tsx`, `src/components/booking/*`.
 - Flow klientki: kategoria → usługa/wariant → osoba lub „dowolna" → termin → dane (telefon wymagany, e-mail opcjonalny). Samodzielne odwołanie/zmiana przez link z tokenem (w bazie tylko hash).
-- `createCheckoutSession` za bramką `paymentMode`.
+- `createCheckoutSession` za bramką `paymentMode` — nie w F1: płatności są uśpione (zasada twarda 8), pozycja w Icebox do decyzji Michała o zadatkach.
+- Identyfikator klientki: nie goły skrót telefonu (odwracalny i wspólny między salonami), tylko HMAC z kluczem z Secret Manager liczony z `tid` i telefonu; w emulatorze stały klucz testowy.
 - **Weryfikacja:** vitest (zmiana czasu, granice dnia); test w emulatorze: 20 równoczesnych rezerwacji jednego terminu → dokładnie 1 sukces; Playwright na widoku telefonu.
 
 ### F2 — Panel Kingi i Agi
@@ -94,4 +106,7 @@ Planowanie w tej sesji wykonali: 2× Explore (kod, agenci/pamięć) i architekt 
 ## Ryzyka
 - Blaze/sekrety blokowały deploy funkcji już w kwietniu — dlatego test go/no-go jest pierwszym krokiem F0.
 - Notatki o alergiach to dane o zdrowiu — osobne pole, ujęte w umowie powierzenia.
+- Telefon klientki jest kopiowany do rezerwacji — usunięcie danych klientki na żądanie musi objąć kartę i rezerwacje (do zaprojektowania z kartą klientki w F2).
+- Wdrożenie nowych reguł bez nowej aplikacji i danych wyłącza stronę — reguły, indeksy, dane i hosting wdrażamy razem; `firestore.indexes.json` opisuje jeszcze stary model.
+- Wszystkie funkcje są w jednym pliku bundla — ciężki pakiet zaimportowany na górze spowalnia zimny start każdej funkcji.
 - Limity domen Firebase Hosting wystarczą na dziesiątki salonów; przy setkach potrzebna warstwa proxy.

@@ -25,8 +25,8 @@ Komunikacja: **polski**.
 | Faza | Cel | Stan |
 |---|---|---|
 | Seed | Blueprint, backlog, zespół agentów | zrobione 2026-12-11 |
-| F0 | Fundamenty: test deployu funkcji, narzędzia, nowy model danych i reguły | do zrobienia |
-| F1 | Rdzeń rezerwacji: silnik terminów, funkcje, flow klientki | po F0 |
+| F0 | Fundamenty: test deployu funkcji, narzędzia, nowy model danych i reguły | zamknięte warunkowo 2026-12-12 (reguły i nowa strona niewdrożone na dev) |
+| F1 | Rdzeń rezerwacji: silnik terminów, funkcje, flow klientki | w toku (Sprint 2) |
 | F2 | Panel Kingi i Agi + instalacja na telefonie | po F1 |
 | F3 | Motyw Nouvé i strona-wizytówka | po F1 (może iść równolegle z F2) |
 | F4 | SMS i e-mail, uruchomienie na domenie salonu | po F2 i F3 |
