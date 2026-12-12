@@ -11,6 +11,8 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/dist/**',
       'functions/lib/**',
+      // Kod uśpiony z kwietnia 2026, poza tsc i bundlem: functions/legacy/README.md
+      'functions/legacy/**',
       'coverage/**',
       '.firebase/**',
       'public/**',
