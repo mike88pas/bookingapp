@@ -22,7 +22,7 @@ import { ServiceEntry, ServiceStep } from './flow/ServiceRoutes';
  *   usluga/:serviceId/osoba      krok osoby          ?wariant=
  *   usluga/:serviceId/termin     krok terminu        ?wariant=&osoba=
  *   usluga/:serviceId/dane       krok danych         ?wariant=&osoba=&data=&godzina=
- *                                (jeszcze nie zbudowany — przenosi na termin)
+ *                                (na razie samo podsumowanie wyboru, bez formularza)
  *
  * Każdy inny adres (stare linki do voucherów i powrotu z płatności — kod
  * uśpiony, zasada twarda 8) prowadzi na stronę salonu.

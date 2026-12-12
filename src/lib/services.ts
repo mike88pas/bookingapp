@@ -169,13 +169,6 @@ export function categoryPerformer(
 }
 
 /**
- * Usługa z opcjonalnym wskazaniem konsultacji. Pola `consultationServiceId`
- * model jeszcze nie ma (dojdzie jednym commitem Backendu: typ, reguły, seed);
- * po jego dodaniu do `Model.Service` ten typ pomocniczy można usunąć.
- */
-type WithConsultation = Model.Service & { consultationServiceId?: string | null };
-
-/**
  * Konsultacja, do której odsyłamy z usługi „na zapytanie".
  *
  * 1. Jeśli usługa ma pole `consultationServiceId`, czytamy je w pierwszej
@@ -192,7 +185,7 @@ export function consultationFor(
   const usable = (s: Model.Service) =>
     s.id !== service.id && s.active && isBookableOnline(s);
 
-  const explicitId = (service as WithConsultation).consultationServiceId;
+  const explicitId = service.consultationServiceId;
   if (explicitId !== undefined && explicitId !== null) {
     return services.find((s) => s.id === explicitId && usable(s)) ?? null;
   }

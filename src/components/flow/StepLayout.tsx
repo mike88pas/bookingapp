@@ -1,11 +1,11 @@
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router-dom';
 import { useTenant } from '@/hooks/useTenant';
 import { useRouteScreen } from '@/hooks/useRouteScreen';
-import { isInAppState } from '@/hooks/useSiteLinks';
+import { useGoBack } from '@/hooks/useGoBack';
 import type { FlowStepId } from '@/lib/bookingFlow';
 import { StepIndicator } from './StepIndicator';
+import { BottomBar } from './BottomBar';
 
 interface StepLayoutProps {
   /** Nagłówek ekranu (h1) — dostaje fokus po zmianie trasy. */
@@ -18,6 +18,11 @@ interface StepLayoutProps {
   indicator?: { steps: FlowStepId[]; current: FlowStepId };
   /** Mały tekst nad nagłówkiem, np. nazwa usługi. */
   context?: ReactNode;
+  /**
+   * Zawartość przyklejonego dolnego paska (tylko krok terminu, po wyborze
+   * godziny). Treść ekranu dostaje dolny odstęp równy wysokości paska.
+   */
+  bottomBar?: { label: string; content: ReactNode };
   children: ReactNode;
 }
 
@@ -31,23 +36,15 @@ export function StepLayout({
   backTo,
   indicator,
   context,
+  bottomBar,
   children,
 }: StepLayoutProps) {
   const { tenant } = useTenant();
-  const location = useLocation();
-  const navigate = useNavigate();
   const salonName = tenant?.displayName ?? '';
   const headingRef = useRouteScreen(salonName ? `${title} — ${salonName}` : title);
 
-  // Wejście z wnętrza aplikacji: strzałka robi to samo co „wstecz" przeglądarki
-  // (historia się nie rozrasta). Wejście z linku bezpośredniego: w historii nie
-  // ma poprzedniego ekranu, więc zastępujemy bieżący wpis poprzednim krokiem.
-  const goBack = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    if (isInAppState(location.state)) navigate(-1);
-    else navigate(backTo, { replace: true });
-  };
+  // Strzałka robi to samo co „wstecz" przeglądarki (szczegóły: `useGoBack`).
+  const goBack = useGoBack(backTo);
 
   return (
     <div className="min-h-dvh bg-page text-ink">
@@ -86,6 +83,7 @@ export function StepLayout({
 
         <main className="mt-5">{children}</main>
       </div>
+      {bottomBar && <BottomBar label={bottomBar.label}>{bottomBar.content}</BottomBar>}
     </div>
   );
 }

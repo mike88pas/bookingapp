@@ -5,11 +5,20 @@
 // Zapytań `collectionGroup` nie używamy (zamknięte regułami). Filtrowanie po
 // `active` i sortowanie po `order` robimy w przeglądarce: kolekcje salonu są
 // małe, a dzięki temu nie potrzeba indeksów złożonych.
+//
+// Grafiki, wyjątki i dokumenty dni czytamy ZAWSZE z serwera
+// (`getDocFromServer` / `getDocsFromServer`). Zwykłe `getDocs` bez połączenia
+// zwraca po cichu pusty wynik z pamięci podręcznej — a „brak dokumentu dnia"
+// znaczy u nas „dzień bez zajętości", więc klientka zobaczyłaby zajęte godziny
+// jako wolne. Bez sieci te odczyty mają się nie udać (ekran pokaże błąd
+// z „Spróbuj ponownie").
 import {
   collection,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
+  getDocsFromServer,
   limit,
   query,
   where,
@@ -91,7 +100,7 @@ export async function fetchWeeklyAvailability(
   tid: string,
   sid: string
 ): Promise<Model.WeeklyAvailability | null> {
-  const snap = await getDoc(doc(db, paths.weeklyAvailability(tid, sid)));
+  const snap = await getDocFromServer(doc(db, paths.weeklyAvailability(tid, sid)));
   return snap.exists() ? (snap.data() as Model.WeeklyAvailability) : null;
 }
 
@@ -102,7 +111,7 @@ export async function fetchExceptions(
   sid: string,
   fromDate: Model.DateString
 ): Promise<Model.AvailabilityException[]> {
-  const snap = await getDocs(
+  const snap = await getDocsFromServer(
     query(collection(db, paths.exceptions(tid, sid)), where('date', '>=', fromDate))
   );
   return snap.docs
@@ -115,8 +124,8 @@ export async function fetchExceptions(
  * `[fromDate, toDate]`. Brak dokumentu dla daty = dzień bez zajętości —
  * wywołujący NIE może traktować braku jako błędu.
  *
- * Wejście dla silnika terminów z `packages/booking-core` (F1); do tego czasu
- * żaden ekran nie wylicza z tego wolnych godzin.
+ * Wejście dla silnika terminów z `packages/booking-core` (krok terminu:
+ * `lib/slotData`, `lib/slotCalendar`).
  */
 export async function fetchDayIndexes(
   db: Firestore,
@@ -125,7 +134,7 @@ export async function fetchDayIndexes(
   fromDate: Model.DateString,
   toDate: Model.DateString
 ): Promise<Map<Model.DateString, Model.DayIndex>> {
-  const snap = await getDocs(
+  const snap = await getDocsFromServer(
     query(
       collection(db, paths.days(tid, sid)),
       where('date', '>=', fromDate),

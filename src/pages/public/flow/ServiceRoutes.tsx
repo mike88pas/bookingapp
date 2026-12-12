@@ -21,6 +21,7 @@ import { ServiceInfoPage } from './ServiceInfoPage';
 import { VariantStep } from './VariantStep';
 import { StaffStep } from './StaffStep';
 import { DateStep } from './DateStep';
+import { DetailsStep } from './DetailsStep';
 
 /** Adres wskazuje usługę, której salon nie ma (albo ją wyłączył). */
 function ServiceNotFound() {
@@ -64,7 +65,7 @@ export function ServiceEntry() {
 
   const steps = flowSteps(service, staff);
   const selection = resolveSelection(service, staff, parseFlowSearch(location.search));
-  const target = bookableStep(firstMissingStep(steps, selection));
+  const target = firstMissingStep(steps, selection);
   return (
     <Navigate
       to={links.to(stepPath(service.id, target, selectionToChoice(service, staff, selection)))}
@@ -72,14 +73,6 @@ export function ServiceEntry() {
       state={location.state}
     />
   );
-}
-
-/**
- * Krok „Twoje dane" jeszcze nie istnieje (kolejna część zadania 7) — do tego
- * czasu jego miejsce zajmuje krok terminu.
- */
-function bookableStep(step: FlowStepId): FlowStepId {
-  return step === 'dane' ? 'termin' : step;
 }
 
 const isFlowStep = (value: string): value is FlowStepId =>
@@ -109,7 +102,7 @@ export function ServiceStep() {
   // Nieznany segment kroku i krok `usluga` traktujemy jak prośbę o ostatni krok:
   // wynik to pierwszy brakujący.
   const requested: FlowStepId = isFlowStep(step) && step !== 'usluga' ? step : 'dane';
-  const shown = bookableStep(resolveStep(steps, selection, requested));
+  const shown = resolveStep(steps, selection, requested);
 
   if (shown !== step) {
     return (
@@ -135,7 +128,10 @@ export function ServiceStep() {
       return <VariantStep {...screen} />;
     case 'osoba':
       return <StaffStep {...screen} />;
+    case 'dane':
+      return <DetailsStep {...screen} />;
     default:
-      return <DateStep {...screen} />;
+      // Klucz z wyboru: zmiana wariantu albo osoby zaczyna krok terminu od nowa.
+      return <DateStep key={`${choice.variantId}|${choice.staffId}`} {...screen} />;
   }
 }

@@ -146,6 +146,31 @@
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * Krótkie przenikanie (do 200 ms) dla elementów, które pojawiają się na
+ * ekranie; przy `prefers-reduced-motion` reguła na końcu pliku skraca je do zera.
+ */
+@keyframes flow-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@utility appear {
+  animation: flow-fade-in var(--transition-duration-base) var(--ease-standard) both;
+}
+
+/*
+ * Stan ładowania pokazywany z opóźnieniem: przy szybkiej odpowiedzi szkielet
+ * w ogóle się nie pojawia, więc ekran nie migocze.
+ */
+@utility appear-delayed {
+  animation: flow-fade-in var(--transition-duration-base) var(--ease-standard) 200ms both;
+}
+
 html {
   scroll-behavior: smooth;
 }
