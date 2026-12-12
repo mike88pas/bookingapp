@@ -1,9 +1,7 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { MotionConfig } from 'motion/react';
-import type { Model } from '@bookingapp/shared-types';
 import { useTenant } from '@/hooks/useTenant';
-import { isBookableOnline } from '@/lib/services';
-import { ServiceBookingPanel } from '@/components/booking/ServiceBookingPanel';
+import { useRouteScreen } from '@/hooks/useRouteScreen';
 import { BookingUnavailable } from '@/components/booking/BookingUnavailable';
 import { NoiseTexture } from './ui/NoiseTexture';
 import { DiagonalDivider } from './ui/DiagonalDivider';
@@ -22,26 +20,22 @@ import './cage.css';
  * `src/themes/registry.ts`. Dane (nazwa, osoby, usługi, godziny) z bazy,
  * treści salonu z `./content`.
  *
+ * Lista treningów to krok 1 rezerwacji: karta treningu prowadzi do tych samych
+ * tras flow co katalog w wyglądzie domyślnym (`lib/bookingFlow`).
+ *
  * Wyłączone do decyzji Michała (zasada twarda 8 i Icebox): karnety
  * (`dormant/PackagePicker`) i vouchery (`dormant/GiftVoucherCTA`) nie są
  * renderowane; płatność Stripe nie jest wywoływana.
  */
 export default function CageTenantPage() {
   const { tenant, staff, services } = useTenant();
-  const [selected, setSelected] = useState<Model.Service | null>(null);
+  useRouteScreen(tenant?.displayName ?? '');
 
   const servicesRef = useRef<HTMLDivElement>(null);
   const aboutRef = useRef<HTMLDivElement>(null);
-  const bookingRef = useRef<HTMLDivElement>(null);
 
   const scrollTo = (ref: React.RefObject<HTMLDivElement | null>) => {
     ref.current?.scrollIntoView({ block: 'start' });
-  };
-
-  const handleServiceSelect = (service: Model.Service) => {
-    setSelected(service);
-    // Sekcja rezerwacji pojawia się po wyborze — przewijamy po jej wyrenderowaniu.
-    requestAnimationFrame(() => scrollTo(bookingRef));
   };
 
   if (!tenant) return null;
@@ -66,16 +60,11 @@ export default function CageTenantPage() {
 
         <DiagonalDivider fromColor="#0b0b0b" toColor="#0d0d0d" flip />
         <div ref={servicesRef}>
-          <CageServicePicker
-            services={services}
-            selectedId={selected?.id ?? null}
-            onSelect={handleServiceSelect}
-          />
+          <CageServicePicker services={services} staff={staff} />
         </div>
 
         <section
           id="booking"
-          ref={bookingRef}
           className="bg-[#0b0b0b] py-20 md:py-28 scroll-mt-4"
         >
           <div className="max-w-2xl mx-auto px-6 md:px-12">
@@ -89,28 +78,10 @@ export default function CageTenantPage() {
             </AnimatedSection>
 
             <div className="mt-8">
-              {selected && isBookableOnline(selected) ? (
-                <>
-                  <h3 className="mb-4 text-lg font-semibold text-white">
-                    {selected.name}
-                  </h3>
-                  <ServiceBookingPanel
-                    key={selected.id}
-                    tenant={tenant}
-                    service={selected}
-                    staff={staff}
-                  />
-                </>
-              ) : (
-                <>
-                  <p className="mb-4 text-sm text-white/70">
-                    {selected
-                      ? `${selected.name} — termin ustalamy indywidualnie.`
-                      : 'Wybierz trening z listy powyżej, żeby zobaczyć szczegóły i godziny.'}
-                  </p>
-                  <BookingUnavailable tenant={tenant} />
-                </>
-              )}
+              <p className="mb-4 text-sm text-white/70">
+                Wybierz trening z listy powyżej, żeby zobaczyć szczegóły i godziny.
+              </p>
+              <BookingUnavailable tenant={tenant} headingLevel="h3" />
             </div>
           </div>
         </section>

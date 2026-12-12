@@ -16,7 +16,7 @@ export function StaffRoute({ children }: { children: ReactNode }) {
   if (!role || !tenantId) {
     return (
       <main className="min-h-screen flex items-center justify-center p-4">
-        <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 text-center">
+        <div className="w-full max-w-sm rounded-card border border-line bg-surface p-6 text-center">
           <h1 className="text-xl font-semibold text-ink">Brak dostępu do panelu</h1>
           <p className="mt-2 text-sm text-muted">
             Konto {user.email} nie jest przypisane do żadnego salonu. Jeśli to
@@ -25,7 +25,7 @@ export function StaffRoute({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={logout}
-            className="mt-5 min-h-11 w-full rounded-xl border border-line-strong px-4 font-medium text-ink hover:bg-soft"
+            className="mt-5 min-h-11 w-full rounded-control border border-line-strong px-4 font-medium text-ink hover:bg-soft"
           >
             Wyloguj
           </button>

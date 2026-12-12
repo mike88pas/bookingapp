@@ -31,21 +31,21 @@ export function StaffHours({ tenant, person, showName = false }: StaffHoursProps
   return (
     <div>
       {showName && (
-        <div className="text-sm font-medium text-ink">{person.displayName}</div>
+        <h3 className="type-item-title text-ink">{person.displayName}</h3>
       )}
       {loading ? (
-        <p role="status" className="text-sm text-muted">
+        <p role="status" className="type-support text-muted">
           Wczytuję godziny…
         </p>
       ) : error ? (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="type-support text-danger">
           {error} Odśwież stronę, żeby spróbować ponownie.
         </p>
       ) : !hasAnyHours(weekly?.days) ? (
-        <p className="text-sm text-muted">Godziny przyjęć nie zostały jeszcze podane.</p>
+        <p className="type-support text-muted">Godziny przyjęć nie zostały jeszcze podane.</p>
       ) : (
         <>
-          <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 type-body type-numeric">
             {summarizeWeek(weekly?.days).map((row) => (
               <div key={row.days} className="contents">
                 <dt className="text-muted">{row.days}</dt>
@@ -54,7 +54,7 @@ export function StaffHours({ tenant, person, showName = false }: StaffHoursProps
             ))}
           </dl>
           {exceptions.length > 0 && (
-            <ul className="mt-2 space-y-1 text-sm text-muted">
+            <ul className="mt-2 space-y-1 type-support type-numeric text-muted">
               {exceptions.slice(0, MAX_EXCEPTIONS).map((ex) => (
                 <li key={ex.date}>
                   {formatDateLong(ex.date)}:{' '}

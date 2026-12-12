@@ -207,7 +207,7 @@ function AvailabilityEditor({ tenantId, staffId, initialDays }: EditorProps) {
           return (
             <fieldset
               key={day}
-              className="rounded-2xl border border-line bg-surface p-4"
+              className="rounded-card border border-line bg-surface p-4"
             >
               <legend className="sr-only">{DAY_LABELS[day]}</legend>
               <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
@@ -218,7 +218,7 @@ function AvailabilityEditor({ tenantId, staffId, initialDays }: EditorProps) {
                     type="checkbox"
                     checked={active}
                     onChange={() => updateDay(day, active ? [] : [{ ...DEFAULT_RANGE }])}
-                    className="h-5 w-5 accent-(--color-accent)"
+                    className="h-5 w-5 accent-(--color-action)"
                   />
                 </span>
               </label>
@@ -240,7 +240,7 @@ function AvailabilityEditor({ tenantId, staffId, initialDays }: EditorProps) {
                             )
                           )
                         }
-                        className="min-h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3 text-ink"
+                        className="min-h-11 min-w-0 flex-1 rounded-control border border-line-strong bg-surface px-3 text-ink"
                       />
                       <span aria-hidden="true" className="text-muted">
                         –
@@ -258,7 +258,7 @@ function AvailabilityEditor({ tenantId, staffId, initialDays }: EditorProps) {
                             )
                           )
                         }
-                        className="min-h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3 text-ink"
+                        className="min-h-11 min-w-0 flex-1 rounded-control border border-line-strong bg-surface px-3 text-ink"
                       />
                       <button
                         type="button"
@@ -269,7 +269,7 @@ function AvailabilityEditor({ tenantId, staffId, initialDays }: EditorProps) {
                             ranges.filter((_, i) => i !== index)
                           )
                         }
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line-strong text-ink hover:bg-soft"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-line-strong text-ink hover:bg-soft"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -279,7 +279,7 @@ function AvailabilityEditor({ tenantId, staffId, initialDays }: EditorProps) {
                   <button
                     type="button"
                     onClick={() => updateDay(day, [...ranges, { start: '', end: '' }])}
-                    className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-medium text-ink underline underline-offset-2 hover:bg-soft"
+                    className="flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-medium text-ink underline underline-offset-2 hover:bg-soft"
                   >
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     Dodaj przedział
@@ -301,7 +301,7 @@ function AvailabilityEditor({ tenantId, staffId, initialDays }: EditorProps) {
       {message && (
         <div
           role={message.kind === 'error' ? 'alert' : 'status'}
-          className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line bg-soft px-4 py-3 text-sm ${
+          className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control border border-line bg-soft px-4 py-3 text-sm ${
             message.kind === 'error' ? 'text-danger' : 'text-ink'
           }`}
         >
@@ -328,7 +328,7 @@ function AvailabilityEditor({ tenantId, staffId, initialDays }: EditorProps) {
           type="button"
           onClick={handleSave}
           disabled={saving || !dirty}
-          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-4 font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
+          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control bg-action px-4 font-medium text-on-action hover:bg-action-hover disabled:opacity-50"
         >
           <Save className="h-4 w-4" aria-hidden="true" />
           {saving ? 'Zapisuję…' : 'Zapisz godziny'}
@@ -337,7 +337,7 @@ function AvailabilityEditor({ tenantId, staffId, initialDays }: EditorProps) {
           type="button"
           onClick={handleReset}
           disabled={saving || !dirty}
-          className="min-h-11 rounded-xl border border-line-strong px-4 font-medium text-ink hover:bg-soft disabled:opacity-50"
+          className="min-h-11 rounded-control border border-line-strong px-4 font-medium text-ink hover:bg-soft disabled:opacity-50"
         >
           Odrzuć zmiany
         </button>

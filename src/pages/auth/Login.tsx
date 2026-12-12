@@ -5,7 +5,7 @@ import { auth } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 
 const inputClass =
-  'min-h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base text-ink';
+  'min-h-11 w-full rounded-control border border-line-strong bg-surface px-3 text-base text-ink';
 
 export function Login() {
   const { user, loading: authLoading } = useAuth();
@@ -34,7 +34,7 @@ export function Login() {
     <main className="min-h-screen flex items-center justify-center p-4">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-sm space-y-4 rounded-2xl border border-line bg-surface p-6"
+        className="w-full max-w-sm space-y-4 rounded-card border border-line bg-surface p-6"
       >
         <div>
           <h1 className="text-2xl font-semibold text-ink">Panel personelu</h1>
@@ -43,7 +43,7 @@ export function Login() {
         {error && (
           <div
             role="alert"
-            className="rounded-xl border border-line bg-soft px-3 py-2 text-sm text-danger"
+            className="rounded-control border border-line bg-soft px-3 py-2 text-sm text-danger"
           >
             {error}
           </div>
@@ -83,7 +83,7 @@ export function Login() {
         <button
           type="submit"
           disabled={submitting}
-          className="min-h-11 w-full rounded-xl bg-accent px-4 font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
+          className="min-h-11 w-full rounded-control bg-action px-4 font-medium text-on-action hover:bg-action-hover disabled:opacity-50"
         >
           {submitting ? 'Loguję…' : 'Zaloguj'}
         </button>

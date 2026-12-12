@@ -21,8 +21,9 @@ export function formatDuration(totalMin: number): string {
 }
 
 /**
- * Czas usługi do pokazania na liście: jeden czas albo zakres, gdy warianty
- * trwają różnie. `null`, gdy usługa nie ma wariantów (np. „na zapytanie").
+ * Czas usługi w wierszu katalogu: jeden czas albo „od …", gdy warianty trwają
+ * różnie (pełna tabela wariantów żyje tylko w kroku wariantu).
+ * `null`, gdy usługa nie ma wariantów (np. „na zapytanie").
  */
 export function serviceDurationLabel(service: Model.Service): string | null {
   const durations = (service.variants ?? [])
@@ -31,9 +32,7 @@ export function serviceDurationLabel(service: Model.Service): string | null {
   if (durations.length === 0) return null;
   const min = Math.min(...durations);
   const max = Math.max(...durations);
-  return min === max
-    ? formatDuration(min)
-    : `${formatDuration(min)} – ${formatDuration(max)}`;
+  return min === max ? formatDuration(min) : `od ${formatDuration(min)}`;
 }
 
 /** Kwota w groszach jako „180 zł" albo „180,50 zł". */
@@ -57,16 +56,17 @@ export function variantPriceLabel(
 }
 
 /**
- * Cena usługi na liście. Przy kilku wariantach z różnymi kwotami pokazujemy
- * najniższą jako „od …". `null`, gdy usługa nie ma wariantów.
+ * Cena usługi w wierszu katalogu: kwota stała „180 zł"; typ `from` albo różne
+ * kwoty wariantów „od 180 zł". `null`, gdy żaden wariant nie ma kwoty — wtedy
+ * w wierszu nie ma nic o cenie, a katalog pokazuje jedno wspólne zdanie
+ * (`PRICE_IN_SALON_NOTE`). W kroku wariantu cena jest zawsze: `variantPriceLabel`.
  */
 export function servicePriceLabel(service: Model.Service): string | null {
   const variants = service.variants ?? [];
-  if (variants.length === 0) return null;
   const priced = variants.filter(
     (v) => v.priceGr !== null && v.priceGr !== undefined
   );
-  if (priced.length === 0) return PRICE_IN_SALON;
+  if (priced.length === 0) return null;
   const lowest = priced.reduce((a, b) =>
     (b.priceGr as number) < (a.priceGr as number) ? b : a
   );
@@ -77,6 +77,28 @@ export function servicePriceLabel(service: Model.Service): string | null {
     );
   if (allSame) return variantPriceLabel(lowest);
   return `od ${formatAmount(lowest.priceGr as number)}`;
+}
+
+/** Jedno zdanie pod nagłówkiem „Usługi", gdy któraś usługa nie ma podanej ceny. */
+export const PRICE_IN_SALON_NOTE =
+  'Przy usługach bez podanej ceny kwotę ustalamy w salonie.';
+
+/** Dopisek przy cenie „od" w kroku wariantu i w podsumowaniu. */
+export const PRICE_FROM_NOTE =
+  'Ostateczną cenę potwierdzimy w salonie przed rozpoczęciem.';
+
+/** Czy wśród usług rezerwowanych online jest taka bez żadnej podanej kwoty. */
+export function hasServiceWithoutPrice(services: Model.Service[]): boolean {
+  return services.some(
+    (s) => s.active && isBookableOnline(s) && servicePriceLabel(s) === null
+  );
+}
+
+/** Czy wariant ma cenę „od" z podaną kwotą (wtedy pokazujemy `PRICE_FROM_NOTE`). */
+export function isFromPrice(
+  variant: Pick<Model.ServiceVariant, 'priceGr' | 'priceType'>
+): boolean {
+  return variant.priceType === 'from' && variant.priceGr !== null && variant.priceGr !== undefined;
 }
 
 /** Usługę „na zapytanie" klientka tylko ogląda; termin ustala salon. */
@@ -130,28 +152,63 @@ export function groupServicesByCategory(
 }
 
 /**
- * Konsultacja, do której odsyłamy z usługi „na zapytanie": pierwsza usługa
- * rezerwowana online z tej samej kategorii, której nazwa zaczyna się od
- * „Konsultacja". Model nie ma dziś jawnego powiązania (zgłoszone w raporcie
- * zadania 8) — to tymczasowa heurystyka po nazwie.
+ * Jedyna osoba wykonująca wszystkie usługi kategorii — wtedy imię stoi raz pod
+ * nagłówkiem kategorii. `null`, gdy usługi robią różne osoby, któraś usługa ma
+ * kilka osób albo osoby nie ma wśród aktywnych.
  */
-export function findConsultationFor(
+export function categoryPerformer(
+  services: Model.Service[],
+  staff: Model.Staff[]
+): Model.Staff | null {
+  if (services.length === 0) return null;
+  const [first, ...rest] = services;
+  if (first.staffIds.length !== 1) return null;
+  const id = first.staffIds[0];
+  if (!rest.every((s) => s.staffIds.length === 1 && s.staffIds[0] === id)) return null;
+  return staff.find((p) => p.id === id) ?? null;
+}
+
+/**
+ * Usługa z opcjonalnym wskazaniem konsultacji. Pola `consultationServiceId`
+ * model jeszcze nie ma (dojdzie jednym commitem Backendu: typ, reguły, seed);
+ * po jego dodaniu do `Model.Service` ten typ pomocniczy można usunąć.
+ */
+type WithConsultation = Model.Service & { consultationServiceId?: string | null };
+
+/**
+ * Konsultacja, do której odsyłamy z usługi „na zapytanie".
+ *
+ * 1. Jeśli usługa ma pole `consultationServiceId`, czytamy je w pierwszej
+ *    kolejności i NIE zgadujemy: wskazana usługa musi być aktywna i rezerwowana
+ *    online, inaczej wynik to `null` (głównym działaniem zostaje kontakt).
+ * 2. Bez pola — tymczasowa heurystyka: pierwsza usługa rezerwowana online z tej
+ *    samej kategorii, której nazwa zaczyna się od „Konsultacja". Do usunięcia,
+ *    gdy wszystkie usługi „na zapytanie" dostaną pole.
+ */
+export function consultationFor(
   service: Model.Service,
   services: Model.Service[]
 ): Model.Service | null {
+  const usable = (s: Model.Service) =>
+    s.id !== service.id && s.active && isBookableOnline(s);
+
+  const explicitId = (service as WithConsultation).consultationServiceId;
+  if (explicitId !== undefined && explicitId !== null) {
+    return services.find((s) => s.id === explicitId && usable(s)) ?? null;
+  }
+
   return (
     services
       .filter(
         (s) =>
-          s.id !== service.id &&
-          s.active &&
+          usable(s) &&
           s.categoryId === service.categoryId &&
-          isBookableOnline(s) &&
           s.name.toLocaleLowerCase('pl').startsWith('konsultacja')
       )
       .sort(byOrderThenName)[0] ?? null
   );
 }
 
-/** Id elementu usługi na stronie salonu (cel przewijania i odnośników). */
-export const serviceAnchorId = (serviceId: string): string => `usluga-${serviceId}`;
+/** Id sekcji kategorii na stronie salonu (cel paska kategorii). */
+export const categoryAnchorId = (categoryId: string | null): string =>
+  `kategoria-${categoryId ?? 'pozostale'}`;

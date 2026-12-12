@@ -14,7 +14,7 @@ export function HomePage() {
       </p>
       <Link
         to="/login"
-        className="mt-8 inline-flex min-h-11 items-center rounded-xl border border-line-strong px-5 font-medium text-ink hover:bg-soft"
+        className="mt-8 inline-flex min-h-11 items-center rounded-control border border-line-strong px-5 font-medium text-ink hover:bg-soft"
       >
         Panel personelu
       </Link>

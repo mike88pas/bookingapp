@@ -1,231 +1,164 @@
-import { Clock } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import type { Model } from '@bookingapp/shared-types';
 import {
-  findConsultationFor,
-  formatDuration,
+  categoryAnchorId,
+  categoryPerformer,
   groupServicesByCategory,
-  isBookableOnline,
+  hasServiceWithoutPrice,
   isRequestOnly,
-  serviceAnchorId,
+  PRICE_IN_SALON_NOTE,
   serviceDurationLabel,
   servicePriceLabel,
-  variantDurationMin,
-  variantPriceLabel,
 } from '@/lib/services';
-import { ServiceBookingPanel } from '@/components/booking/ServiceBookingPanel';
-import { BookingUnavailable } from '@/components/booking/BookingUnavailable';
+import { serviceEntryPath, servicePerformers } from '@/lib/bookingFlow';
+import { IN_APP_STATE, useSiteLinks } from '@/hooks/useSiteLinks';
+import { card } from '@/components/ui/styles';
+import { CategoryNav } from './CategoryNav';
 
 interface ServiceCatalogProps {
-  tenant: Model.Tenant;
   staff: Model.Staff[];
   categories: Model.ServiceCategory[];
   services: Model.Service[];
-  /** Usługa z rozwiniętymi krokami rezerwacji. */
-  openServiceId: string | null;
-  onOpenChange: (serviceId: string | null) => void;
 }
 
-/** Lista usług pogrupowana w kategorie salonu, w kolejności `order`. */
-export function ServiceCatalog({
-  tenant,
-  staff,
-  categories,
-  services,
-  openServiceId,
-  onOpenChange,
-}: ServiceCatalogProps) {
+/** Twarda spacja przed „·": separator nigdy nie zostaje sam na końcu linii. */
+const SEPARATOR = ' · ';
+
+/**
+ * Krok 1 rezerwacji: jedna przewijana lista usług w kategoriach salonu
+ * (kolejność `order`), z przyklejonym paskiem kategorii. Cały wiersz usługi
+ * jest celem dotyku i prowadzi do flow.
+ */
+export function ServiceCatalog({ staff, categories, services }: ServiceCatalogProps) {
   const groups = groupServicesByCategory(categories, services);
 
   if (groups.length === 0) {
     return (
-      <p className="rounded-2xl border border-line bg-surface p-4 text-sm text-muted">
+      <p className={`${card} p-card type-body text-muted`}>
         Lista usług pojawi się tutaj wkrótce.
       </p>
     );
   }
 
+  const showPerformers = staff.length > 1;
+
   return (
-    <div className="space-y-8">
-      {groups.map((group) => (
-        <section
-          key={group.category?.id ?? 'pozostale'}
-          aria-labelledby={`kategoria-${group.category?.id ?? 'pozostale'}`}
-        >
-          <h3
-            id={`kategoria-${group.category?.id ?? 'pozostale'}`}
-            className="font-display text-lg font-semibold text-ink"
-          >
-            {group.category?.name ?? 'Pozostałe usługi'}
-          </h3>
-          {group.category?.description && (
-            <p className="mt-1 text-sm text-muted">{group.category.description}</p>
-          )}
-          <ul className="mt-3 space-y-3">
-            {group.services.map((service) => (
-              <ServiceCard
-                key={service.id}
-                tenant={tenant}
-                staff={staff}
-                service={service}
-                consultation={
-                  isRequestOnly(service)
-                    ? findConsultationFor(service, services)
-                    : null
-                }
-                open={openServiceId === service.id}
-                onOpenChange={onOpenChange}
-              />
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
+    <>
+      {hasServiceWithoutPrice(services) && (
+        <p className="mt-1 type-support text-muted">{PRICE_IN_SALON_NOTE}</p>
+      )}
+
+      {/* Pasek musi być bezpośrednim dzieckiem sekcji usług — inaczej się nie przyklei. */}
+      <CategoryNav
+        items={groups.map((group) => ({
+          sectionId: categoryAnchorId(group.category?.id ?? null),
+          label: group.category?.name ?? 'Pozostałe',
+        }))}
+      />
+
+      <div className="mt-5 space-y-6">
+        {groups.map((group) => {
+          const sectionId = categoryAnchorId(group.category?.id ?? null);
+          const headingId = `${sectionId}-naglowek`;
+          const performer = showPerformers
+            ? categoryPerformer(group.services, staff)
+            : null;
+          return (
+            <section
+              key={sectionId}
+              id={sectionId}
+              aria-labelledby={headingId}
+              className="scroll-mt-[calc(var(--spacing-touch)+1.5rem)]"
+            >
+              <h3
+                id={headingId}
+                tabIndex={-1}
+                data-section-heading
+                data-route-focus
+                className="type-section-title text-ink"
+              >
+                {group.category?.name ?? 'Pozostałe usługi'}
+              </h3>
+              {performer && (
+                <p className="mt-0.5 type-support text-muted">
+                  Wykonuje: {performer.displayName}
+                </p>
+              )}
+              {group.category?.description && (
+                <p className="mt-1 type-support text-muted">
+                  {group.category.description}
+                </p>
+              )}
+              <ul className={`${card} mt-2.5 divide-y divide-line`}>
+                {group.services.map((service) => (
+                  <ServiceRow
+                    key={service.id}
+                    service={service}
+                    staff={staff}
+                    showPerformers={showPerformers && !performer}
+                  />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+    </>
   );
 }
 
-interface ServiceCardProps {
-  tenant: Model.Tenant;
-  staff: Model.Staff[];
+interface ServiceRowProps {
   service: Model.Service;
-  consultation: Model.Service | null;
-  open: boolean;
-  onOpenChange: (serviceId: string | null) => void;
+  staff: Model.Staff[];
+  /** Osoby w wierszu — tylko gdy kategorii nie wykonuje jedna osoba. */
+  showPerformers: boolean;
 }
 
-const primaryButton =
-  'min-h-11 w-full rounded-xl bg-accent px-4 font-medium text-on-accent hover:bg-accent-hover';
-const secondaryButton =
-  'min-h-11 w-full rounded-xl border border-line-strong bg-surface px-4 font-medium text-ink hover:bg-soft';
-
-function ServiceCard({
-  tenant,
-  staff,
-  service,
-  consultation,
-  open,
-  onOpenChange,
-}: ServiceCardProps) {
+function ServiceRow({ service, staff, showPerformers }: ServiceRowProps) {
+  const links = useSiteLinks();
   const request = isRequestOnly(service);
-  const bookable = isBookableOnline(service);
-  const duration = serviceDurationLabel(service);
-  const price = servicePriceLabel(service);
-  const variants = service.variants.filter((v) => variantDurationMin(v) > 0);
-  const anyVariantPriced = variants.some((v) => v.priceGr !== null);
-  const performers = staff.filter((p) => service.staffIds.includes(p.id));
-  const panelId = `${serviceAnchorId(service.id)}-rezerwacja`;
+  const meta = request
+    ? []
+    : [serviceDurationLabel(service), servicePriceLabel(service)].filter(
+        (part): part is string => part !== null
+      );
+  const performers = showPerformers ? servicePerformers(service, staff) : [];
 
   return (
-    <li
-      id={serviceAnchorId(service.id)}
-      className="scroll-mt-4 rounded-2xl border border-line bg-surface p-4"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <h4 className="font-semibold text-ink">{service.name}</h4>
-        {request && (
-          <span className="shrink-0 rounded-full bg-soft px-2.5 py-1 text-xs font-medium text-ink">
-            Na zapytanie
-          </span>
-        )}
-      </div>
-
-      {service.description && (
-        <p className="mt-1 text-sm text-muted">{service.description}</p>
-      )}
-
-      {(duration || price) && (
-        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink">
-          {duration && (
-            <span className="inline-flex items-center gap-1.5">
-              <Clock className="h-4 w-4 text-muted" aria-hidden="true" />
-              <span className="sr-only">Czas: </span>
-              {duration}
-            </span>
-          )}
-          {duration && price && <span aria-hidden="true">·</span>}
-          {price && (
-            <span>
-              <span className="sr-only">Cena: </span>
-              {price}
-            </span>
-          )}
-        </p>
-      )}
-
-      {variants.length > 1 && (
-        <ul className="mt-2 space-y-1 text-sm text-muted">
-          {variants.map((v) => (
-            <li key={v.id} className="flex justify-between gap-3">
-              <span>{v.label}</span>
-              <span className="shrink-0 text-right">
-                {formatDuration(variantDurationMin(v))}
-                {anyVariantPriced && ` · ${variantPriceLabel(v)}`}
+    <li className="first:[&>a]:rounded-t-card last:[&>a]:rounded-b-card">
+      <Link
+        to={links.to(serviceEntryPath(service, staff))}
+        state={IN_APP_STATE}
+        className="flex min-h-touch items-center gap-3 px-card py-2.5 -outline-offset-2 transition-colors duration-fast ease-standard hover:bg-soft"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex items-start justify-between gap-2">
+            <span className="type-item-title text-ink">{service.name}</span>
+            {request && (
+              <span className="mt-0.5 shrink-0 rounded-pill bg-soft px-2.5 py-0.5 type-support font-medium text-ink">
+                Na zapytanie
               </span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {staff.length > 1 && performers.length > 0 && (
-        <p className="mt-2 text-sm text-muted">
-          Wykonuje: {performers.map((p) => p.displayName).join(', ')}
-        </p>
-      )}
-
-      {request ? (
-        <div className="mt-3 space-y-2">
-          {consultation ? (
-            <>
-              <p className="text-sm text-ink">
-                Termin ustalamy indywidualnie — zacznij od konsultacji.
-              </p>
-              <button
-                type="button"
-                className={secondaryButton}
-                onClick={() => onOpenChange(consultation.id)}
-              >
-                Przejdź do: {consultation.name}
-              </button>
-            </>
-          ) : (
-            <>
-              <p className="text-sm text-ink">
-                Termin ustalamy indywidualnie — skontaktuj się z nami.
-              </p>
-              <button
-                type="button"
-                className={secondaryButton}
-                aria-expanded={open}
-                aria-controls={panelId}
-                onClick={() => onOpenChange(open ? null : service.id)}
-              >
-                {open ? 'Zwiń' : 'Jak się umówić?'}
-              </button>
-              {open && (
-                <div id={panelId}>
-                  <BookingUnavailable tenant={tenant} />
-                </div>
-              )}
-            </>
+            )}
+          </span>
+          {meta.length > 0 && (
+            <span className="block type-body type-numeric text-ink">
+              {meta.join(SEPARATOR)}
+            </span>
           )}
-        </div>
-      ) : bookable ? (
-        <div className="mt-3">
-          <button
-            type="button"
-            className={open ? secondaryButton : primaryButton}
-            aria-expanded={open}
-            aria-controls={panelId}
-            onClick={() => onOpenChange(open ? null : service.id)}
-          >
-            {open ? 'Zwiń' : 'Umów wizytę'}
-          </button>
-          {open && (
-            <div id={panelId} className="mt-4">
-              <ServiceBookingPanel tenant={tenant} service={service} staff={staff} />
-            </div>
+          {service.description && (
+            <span className="mt-0.5 line-clamp-2 type-support text-muted">
+              {service.description}
+            </span>
           )}
-        </div>
-      ) : null}
+          {performers.length > 0 && (
+            <span className="mt-0.5 block type-support text-muted">
+              Wykonuje: {performers.map((p) => p.displayName).join(', ')}
+            </span>
+          )}
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
+      </Link>
     </li>
   );
 }

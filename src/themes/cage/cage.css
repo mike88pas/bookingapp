@@ -15,11 +15,16 @@
   --color-line: #2a2a2a;
   --color-line-strong: #7a7a7a;
   /* Ciemniejsza czerwień pod biały tekst przycisków (kontrast AA). */
+  --color-action: #c22631;
+  --color-action-hover: #a11d26;
+  --color-on-action: #ffffff;
+  /* Dekoracja (linie, ikony, pasek postępu) — nigdy tekst. */
   --color-accent: #c22631;
-  --color-accent-hover: #a11d26;
-  --color-on-accent: #ffffff;
+  --color-focus: #ffffff;
   --color-danger: #fca5a5;
+  --color-danger-soft: #3a1516;
   --color-success: #6ee7b7;
+  --color-success-soft: #12301f;
 
   --color-brand-50: #fef2f2;
   --color-brand-100: #fee2e2;
@@ -36,13 +41,13 @@
 
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-display: 'Oswald', system-ui, sans-serif;
+  --font-weight-display: 600;
+  --tracking-display: 0;
+  --icon-stroke: 2;
+  --shadow-bar: 0 1px 0 var(--color-line), 0 6px 16px -8px rgb(0 0 0 / 0.6);
 
   font-family: var(--font-sans);
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
-}
-
-[data-theme='cage'] :focus-visible {
-  outline-color: #ffffff;
 }
 
 @keyframes shimmer {

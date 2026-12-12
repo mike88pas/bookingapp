@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Model } from '@bookingapp/shared-types';
 import {
-  findConsultationFor,
+  categoryPerformer,
+  consultationFor,
   formatAmount,
   formatDuration,
   groupServicesByCategory,
+  hasServiceWithoutPrice,
   isBookableOnline,
+  isFromPrice,
   serviceDurationLabel,
   servicePriceLabel,
   variantDurationMin,
@@ -64,11 +67,11 @@ describe('czas usługi', () => {
     expect(serviceDurationLabel(service({}))).toBe('1 godz.');
   });
 
-  it('pokazuje zakres, gdy warianty trwają różnie', () => {
+  it('pokazuje „od" z najkrótszym czasem, gdy warianty trwają różnie', () => {
     const s = service({
       variants: [variant('short', [45]), variant('medium', [60]), variant('long', [75])],
     });
-    expect(serviceDurationLabel(s)).toBe('45 min – 1 godz. 15 min');
+    expect(serviceDurationLabel(s)).toBe('od 45 min');
   });
 
   it('nie powtarza czasu, gdy warianty trwają tyle samo', () => {
@@ -110,11 +113,33 @@ describe('cena usługi', () => {
     expect(servicePriceLabel(s)).toBe('od 150 zł');
   });
 
-  it('przy samych nieznanych kwotach: cena ustalana w salonie', () => {
+  it('przy samych nieznanych kwotach w wierszu nie ma nic o cenie', () => {
     const s = service({
       variants: [variant('a', [45], null, 'from'), variant('b', [60], null, 'from')],
     });
-    expect(servicePriceLabel(s)).toBe('cena ustalana w salonie');
+    expect(servicePriceLabel(s)).toBeNull();
+    expect(servicePriceLabel(service({}))).toBeNull();
+  });
+
+  it('jedna kwota typu „od" dostaje przedrostek', () => {
+    expect(
+      servicePriceLabel(service({ variants: [variant('d', [60], 18000, 'from')] }))
+    ).toBe('od 180 zł');
+  });
+
+  it('zdanie o cenie w salonie pojawia się tylko przy usłudze online bez kwoty', () => {
+    const priced = service({ id: 'p', variants: [variant('d', [60], 18000)] });
+    const unpriced = service({ id: 'u' });
+    const request = service({ id: 'r', bookingMode: 'request', variants: [] });
+    expect(hasServiceWithoutPrice([priced, request])).toBe(false);
+    expect(hasServiceWithoutPrice([priced, unpriced])).toBe(true);
+    expect(hasServiceWithoutPrice([{ ...unpriced, active: false }])).toBe(false);
+  });
+
+  it('dopisek o cenie „od" tylko przy podanej kwocie', () => {
+    expect(isFromPrice(variant('v', [60], 12000, 'from'))).toBe(true);
+    expect(isFromPrice(variant('v', [60], 12000, 'fixed'))).toBe(false);
+    expect(isFromPrice(variant('v', [60], null, 'from'))).toBe(false);
   });
 
   it('jedna stała kwota bez przedrostka', () => {
@@ -170,25 +195,83 @@ describe('grupowanie w kategorie', () => {
   });
 });
 
+describe('osoba wykonująca kategorię', () => {
+  const person = (id: string): Model.Staff => ({
+    id,
+    displayName: id,
+    roleLabel: '',
+    order: 1,
+    active: true,
+  });
+  const staff = [person('aga'), person('kinga')];
+
+  it('zwraca osobę, gdy wszystkie usługi kategorii robi ta sama', () => {
+    const services = [service({ id: 'a', staffIds: ['aga'] }), service({ id: 'b', staffIds: ['aga'] })];
+    expect(categoryPerformer(services, staff)?.id).toBe('aga');
+  });
+
+  it('zwraca null przy różnych osobach albo usłudze dla dwóch osób', () => {
+    expect(
+      categoryPerformer(
+        [service({ id: 'a', staffIds: ['aga'] }), service({ id: 'b', staffIds: ['kinga'] })],
+        staff
+      )
+    ).toBeNull();
+    expect(
+      categoryPerformer([service({ id: 'a', staffIds: ['aga', 'kinga'] })], staff)
+    ).toBeNull();
+  });
+
+  it('zwraca null, gdy osoby nie ma wśród aktywnych albo kategoria jest pusta', () => {
+    expect(categoryPerformer([service({ staffIds: ['ola'] })], staff)).toBeNull();
+    expect(categoryPerformer([], staff)).toBeNull();
+  });
+});
+
 describe('odesłanie do konsultacji', () => {
   const korekta = service({ id: 'korekta', bookingMode: 'request', variants: [], categoryId: 'kolor' });
+  const konsKolor = service({ id: 'kons-kolor', name: 'Konsultacja koloru', categoryId: 'kolor', order: 9 });
+  const konsStyl = service({ id: 'kons-styl', name: 'Konsultacja stylu', categoryId: 'styl' });
 
-  it('znajduje konsultację z tej samej kategorii', () => {
-    const found = findConsultationFor(korekta, [
+  it('bez pola: znajduje konsultację z tej samej kategorii po nazwie', () => {
+    const found = consultationFor(korekta, [
       korekta,
       service({ id: 'farbowanie', name: 'Farbowanie odrostu', categoryId: 'kolor' }),
-      service({ id: 'kons-styl', name: 'Konsultacja stylu', categoryId: 'styl' }),
-      service({ id: 'kons-kolor', name: 'Konsultacja koloru', categoryId: 'kolor', order: 9 }),
+      konsStyl,
+      konsKolor,
     ]);
     expect(found?.id).toBe('kons-kolor');
   });
 
-  it('zwraca null, gdy w kategorii nie ma konsultacji rezerwowanej online', () => {
+  it('bez pola: zwraca null, gdy w kategorii nie ma konsultacji rezerwowanej online', () => {
     expect(
-      findConsultationFor(korekta, [
+      consultationFor(korekta, [
         korekta,
         service({ id: 'kons', name: 'Konsultacja koloru', categoryId: 'kolor', bookingMode: 'request', variants: [] }),
       ])
     ).toBeNull();
+  });
+
+  it('pole consultationServiceId ma pierwszeństwo przed heurystyką', () => {
+    const withField = { ...korekta, consultationServiceId: 'kons-styl' } as Model.Service;
+    expect(consultationFor(withField, [withField, konsKolor, konsStyl])?.id).toBe('kons-styl');
+  });
+
+  it('pole wskazujące usługę nieistniejącą, wyłączoną albo nierezerwowaną online daje null, bez zgadywania', () => {
+    const missing = { ...korekta, consultationServiceId: 'brak' } as Model.Service;
+    expect(consultationFor(missing, [missing, konsKolor])).toBeNull();
+
+    const inactive = { ...korekta, consultationServiceId: 'kons-styl' } as Model.Service;
+    expect(
+      consultationFor(inactive, [inactive, konsKolor, { ...konsStyl, active: false }])
+    ).toBeNull();
+
+    const self = { ...korekta, consultationServiceId: 'korekta' } as Model.Service;
+    expect(consultationFor(self, [self, konsKolor])).toBeNull();
+  });
+
+  it('puste pole (null) oznacza brak wskazania i wraca do heurystyki', () => {
+    const empty = { ...korekta, consultationServiceId: null } as unknown as Model.Service;
+    expect(consultationFor(empty, [empty, konsKolor])?.id).toBe('kons-kolor');
   });
 });

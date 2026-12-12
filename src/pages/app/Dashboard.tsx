@@ -19,9 +19,9 @@ const ROLE_LABELS: Record<Model.StaffRole, string> = {
 type Tab = 'bookings' | 'hours';
 
 const tabClass = (active: boolean) =>
-  `min-h-11 flex-1 rounded-xl px-4 font-medium ${
+  `min-h-11 flex-1 rounded-control px-4 font-medium ${
     active
-      ? 'bg-accent text-on-accent'
+      ? 'bg-action text-on-action'
       : 'border border-line-strong bg-surface text-ink hover:bg-soft'
   }`;
 
@@ -64,7 +64,7 @@ export function Dashboard() {
         <button
           type="button"
           onClick={logout}
-          className="mt-4 min-h-11 rounded-xl border border-line-strong px-4 font-medium text-ink hover:bg-soft"
+          className="mt-4 min-h-11 rounded-control border border-line-strong px-4 font-medium text-ink hover:bg-soft"
         >
           Wyloguj
         </button>
@@ -107,7 +107,7 @@ export function Dashboard() {
           <button
             type="button"
             onClick={logout}
-            className="min-h-11 shrink-0 rounded-xl border border-line-strong px-4 font-medium text-ink hover:bg-soft"
+            className="min-h-11 shrink-0 rounded-control border border-line-strong px-4 font-medium text-ink hover:bg-soft"
           >
             Wyloguj
           </button>
@@ -148,7 +148,7 @@ export function Dashboard() {
                     type="checkbox"
                     checked={onlyMine}
                     onChange={(e) => setOnlyMine(e.target.checked)}
-                    className="h-5 w-5 accent-(--color-accent)"
+                    className="h-5 w-5 accent-(--color-action)"
                   />
                   Tylko moje
                 </label>
@@ -165,7 +165,7 @@ export function Dashboard() {
                   {error} Odśwież stronę, żeby spróbować ponownie.
                 </p>
               ) : upcoming.length === 0 ? (
-                <p className="rounded-2xl border border-line bg-surface p-4 text-sm text-muted">
+                <p className="rounded-card border border-line bg-surface p-4 text-sm text-muted">
                   Brak nadchodzących wizyt.
                 </p>
               ) : (
@@ -190,7 +190,7 @@ export function Dashboard() {
                     <select
                       value={hoursPerson.id}
                       onChange={(e) => setHoursStaffId(e.target.value)}
-                      className="min-h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-ink"
+                      className="min-h-11 w-full rounded-control border border-line-strong bg-surface px-3 text-ink"
                     >
                       {editableStaff.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -203,7 +203,7 @@ export function Dashboard() {
                 <AvailabilityManager tenantId={tenantId} staffId={hoursPerson.id} />
               </div>
             ) : (
-              <p className="mt-3 rounded-2xl border border-line bg-surface p-4 text-sm text-muted">
+              <p className="mt-3 rounded-card border border-line bg-surface p-4 text-sm text-muted">
                 To konto nie ma własnego grafiku. Godziny pracy ustawia właścicielka
                 salonu albo osoba, której dotyczą.
               </p>

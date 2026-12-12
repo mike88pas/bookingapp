@@ -12,6 +12,11 @@ import { useAsyncData } from '@/hooks/useAsyncData';
 export type TenantLoadError = 'not-found' | 'load-failed';
 
 export interface TenantContextState {
+  /**
+   * Adres strony salonu, od którego liczone są trasy rezerwacji: `/b/:slug`
+   * albo pusty napis, gdy salon jest rozpoznany po hoście.
+   */
+  basePath: string;
   tenant: Model.Tenant | null;
   /** Wszystkie aktywne osoby salonu, w kolejności `order`. */
   staff: Model.Staff[];
@@ -32,9 +37,11 @@ export const TenantContext = createContext<TenantContextState | null>(null);
  */
 export function TenantProvider({
   slug,
+  basePath,
   children,
 }: {
   slug: string;
+  basePath: string;
   children: ReactNode;
 }) {
   const load = useCallback(async () => {
@@ -61,6 +68,7 @@ export function TenantProvider({
   return (
     <TenantContext.Provider
       value={{
+        basePath,
         tenant: data?.tenant ?? null,
         staff: data?.staff ?? [],
         categories: data?.categories ?? [],

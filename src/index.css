@@ -2,12 +2,22 @@
 
 /*
  * Tokeny motywu. Wspólne komponenty używają WYŁĄCZNIE tych nazw
- * (bg-page, bg-surface, text-ink, text-muted, border-line, bg-accent…).
- * Wartości poniżej to neutralny wygląd domyślny; motyw salonu nadpisuje je
- * pod `[data-theme='…']` we własnym katalogu `src/themes/<motyw>/`.
+ * (bg-page, text-ink, border-line-strong, bg-action, rounded-control,
+ * px-page-x, min-h-touch, type-screen-title…). Wartości poniżej to neutralny
+ * wygląd domyślny; motyw salonu nadpisuje je pod `[data-theme='…']` we własnym
+ * katalogu `src/themes/<motyw>/`.
  * Kontrast wartości domyślnych sprawdzony pod WCAG AA (tekst ≥ 4.5:1).
+ *
+ * Zasady (brief Art Directora, punkt 8):
+ * - `action` / `action-hover` / `on-action` — wypełnienie i tekst głównego
+ *   przycisku oraz zaznaczonego dnia i godziny;
+ * - `accent` — wyłącznie dekoracja (linie, ikony, pasek postępu), NIGDY tekst
+ *   ani tło przycisku;
+ * - obramowanie kontrolek to `line-strong`; `line` tylko do podziałów i kart;
+ * - wspólne komponenty nie używają skali `brand-50…900`.
  */
 @theme {
+  /* Kolor */
   --color-page: #f8f7f5;
   --color-surface: #ffffff;
   --color-soft: #efece8;
@@ -15,13 +25,17 @@
   --color-muted: #5b5650;
   --color-line: #dcd8d2;
   --color-line-strong: #857f77;
-  --color-accent: #2f2c29;
-  --color-accent-hover: #171614;
-  --color-on-accent: #ffffff;
+  --color-action: #2f2c29;
+  --color-action-hover: #171614;
+  --color-on-action: #ffffff;
+  --color-accent: #857f77;
+  --color-focus: #1f1d1b;
   --color-danger: #a8201a;
+  --color-danger-soft: #fbeceb;
   --color-success: #1d6b3f;
+  --color-success-soft: #e8f3ec;
 
-  /* Skala akcentu dla motywów z własną paletą; domyślnie neutralna. */
+  /* Skala dla motywów z własną paletą i kodu uśpionego; domyślnie neutralna. */
   --color-brand-50: #f8f7f5;
   --color-brand-100: #efece8;
   --color-brand-200: #dcd8d2;
@@ -33,14 +47,103 @@
   --color-brand-800: #1f1d1b;
   --color-brand-900: #171614;
 
+  /* Kroje */
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-display: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --tracking-display: -0.01em;
+  --tracking-eyebrow: 0.08em;
+
+  /* Promienie: rounded-control, rounded-card, rounded-pill */
+  --radius-control: 0.75rem;
+  --radius-card: 1rem;
+  --radius-pill: 9999px;
+
+  /* Cienie: shadow-card (domyślnie brak), shadow-bar (przyklejone paski) */
+  --shadow-card: 0 0 #0000;
+  --shadow-bar: 0 1px 0 var(--color-line), 0 6px 16px -8px rgb(0 0 0 / 0.18);
+
+  /* Odstępy: px-page-x, py-section / space-y-section, p-card */
+  --spacing-page-x: 1rem;
+  --spacing-section: 2.5rem;
+  --spacing-card: 1rem;
+
+  /* Rozmiary: min-h-touch / size-touch (44 px), min-h-action (48 px), max-w-content */
+  --spacing-touch: 2.75rem;
+  --spacing-action: 3rem;
+  --container-content: 42rem;
+
+  /* Ruch: duration-fast, duration-base, ease-standard */
+  --transition-duration-fast: 150ms;
+  --transition-duration-base: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
+/*
+ * Tokeny bez własnych klas Tailwind (czytane przez role tekstu i reguły niżej).
+ * `--font-weight-display` celowo poza `@theme`: w `@theme` klasa `font-display`
+ * oznaczałaby naraz krój i grubość.
+ */
 :root {
+  --font-weight-display: 600;
+  --icon-stroke: 1.75;
+
   color-scheme: light;
   background: var(--color-page);
   color: var(--color-ink);
+}
+
+/*
+ * Role tekstu. Komponenty wybierają rolę, motyw decyduje o kroju, grubości
+ * i światłach. Rozmiary w rem — rosną z ustawieniem tekstu w przeglądarce.
+ */
+@utility type-screen-title {
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  line-height: 1.2;
+  font-weight: var(--font-weight-display);
+  letter-spacing: var(--tracking-display);
+}
+
+@utility type-section-title {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: var(--font-weight-display);
+  letter-spacing: var(--tracking-display);
+}
+
+@utility type-item-title {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+@utility type-body {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+@utility type-support {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+@utility type-eyebrow {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+}
+
+/* Godziny, daty liczbowe i ceny: krój treści, cyfry tabelaryczne. */
+@utility type-numeric {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
 }
 
 html {
@@ -59,8 +162,19 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-ink);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+/* Nagłówek ekranu dostaje fokus po zmianie trasy — bez obrysu, to nie kontrolka. */
+[data-route-focus]:focus,
+[data-route-focus]:focus-visible {
+  outline: none;
+}
+
+/* Ikony (lucide): grubość kreski z motywu. */
+svg.lucide {
+  stroke-width: var(--icon-stroke);
 }
 
 @media (prefers-reduced-motion: reduce) {

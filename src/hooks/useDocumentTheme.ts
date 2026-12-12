@@ -1,10 +1,15 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { loadThemeStyles, type ResolvedThemeId } from '@/themes/registry';
 
 /**
  * Ustawia `data-theme` na `<html>` (tokeny motywu obejmują wtedy także tło
- * strony) i tytuł karty. Po opuszczeniu strony salonu przywraca stan sprzed wejścia.
+ * strony) i wczytuje leniwą paczkę stylów motywu. Zwraca `true`, gdy style są
+ * gotowe — wcześniej ekran nie powinien się rysować, żeby nie mignął wygląd
+ * domyślny. Po opuszczeniu stron salonu przywraca stan sprzed wejścia.
  */
-export function useDocumentTheme(themeId: string | null, title: string | null) {
+export function useDocumentTheme(themeId: ResolvedThemeId | null): boolean {
+  const [loadedTheme, setLoadedTheme] = useState<ResolvedThemeId | null>(null);
+
   useEffect(() => {
     if (!themeId) return;
     const root = document.documentElement;
@@ -17,11 +22,21 @@ export function useDocumentTheme(themeId: string | null, title: string | null) {
   }, [themeId]);
 
   useEffect(() => {
-    if (!title) return;
-    const previous = document.title;
-    document.title = title;
-    return () => {
-      document.title = previous;
+    if (!themeId) return;
+    let cancelled = false;
+    const done = () => {
+      if (!cancelled) setLoadedTheme(themeId);
     };
-  }, [title]);
+    // Błąd wczytania stylów nie może zablokować strony: pokazujemy ją
+    // w wyglądzie domyślnym.
+    loadThemeStyles(themeId).then(done, (error: unknown) => {
+      console.error('Nie udało się wczytać stylów motywu', themeId, error);
+      done();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [themeId]);
+
+  return themeId !== null && loadedTheme === themeId;
 }

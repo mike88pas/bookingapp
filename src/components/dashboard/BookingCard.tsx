@@ -18,7 +18,7 @@ const STATUS_LABELS: Record<Model.BookingStatus, string> = {
 /** Karta wizyty w panelu. Tylko odczyt — zmiany wizyt pójdą przez funkcje serwera. */
 export function BookingCard({ booking, showStaff = false }: BookingCardProps) {
   return (
-    <article className="rounded-2xl border border-line bg-surface p-4">
+    <article className="rounded-card border border-line bg-surface p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-sm text-muted">
@@ -37,7 +37,7 @@ export function BookingCard({ booking, showStaff = false }: BookingCardProps) {
             )}
           </h3>
         </div>
-        <span className="shrink-0 rounded-full bg-soft px-2.5 py-1 text-xs font-medium text-ink">
+        <span className="shrink-0 rounded-pill bg-soft px-2.5 py-1 text-xs font-medium text-ink">
           {STATUS_LABELS[booking.status] ?? booking.status}
         </span>
       </div>

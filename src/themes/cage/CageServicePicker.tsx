@@ -1,25 +1,26 @@
 import { Swords } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import type { Model } from '@bookingapp/shared-types';
 import {
   isRequestOnly,
   serviceDurationLabel,
   servicePriceLabel,
 } from '@/lib/services';
+import { serviceEntryPath } from '@/lib/bookingFlow';
+import { IN_APP_STATE, useSiteLinks } from '@/hooks/useSiteLinks';
 import { StaggerContainer, StaggerItem } from './ui/StaggerGrid';
 import { AnimatedSection } from './ui/AnimatedSection';
 import { GlowCard } from './ui/GlowCard';
 
 interface CageServicePickerProps {
   services: Model.Service[];
-  selectedId: string | null;
-  onSelect: (service: Model.Service) => void;
+  /** Aktywne osoby salonu — od nich zależy pierwszy krok rezerwacji. */
+  staff: Model.Staff[];
 }
 
-export function CageServicePicker({
-  services,
-  selectedId,
-  onSelect,
-}: CageServicePickerProps) {
+/** Lista treningów; każda karta prowadzi do wspólnych tras rezerwacji. */
+export function CageServicePicker({ services, staff }: CageServicePickerProps) {
+  const links = useSiteLinks();
   return (
     <section id="services" className="bg-[#0d0d0d] py-20 md:py-28">
       <div className="max-w-6xl mx-auto px-6 md:px-12">
@@ -43,39 +44,23 @@ export function CageServicePicker({
         ) : (
           <StaggerContainer className="mt-10 grid gap-4 md:grid-cols-2">
             {services.map((s) => {
-              const selected = s.id === selectedId;
               const duration = serviceDurationLabel(s);
               const price = servicePriceLabel(s);
 
               return (
                 <StaggerItem key={s.id}>
                   <GlowCard
-                    className={`glow-border transition-all duration-300 ${
-                      selected
-                        ? 'shadow-lg shadow-brand-500/15'
-                        : 'hover:-translate-y-1 hover:shadow-lg hover:shadow-brand-500/[0.07]'
-                    }`}
-                    glowColor={
-                      selected ? 'rgba(230, 57, 70, 0.2)' : 'rgba(255, 255, 255, 0.06)'
-                    }
+                    className="glow-border transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-brand-500/[0.07]"
+                    glowColor="rgba(255, 255, 255, 0.06)"
                   >
-                    <button
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => onSelect(s)}
-                      className={`relative text-left w-full p-5 border-l-2 backdrop-blur-sm transition-all duration-300 ${
-                        selected
-                          ? 'border-brand-500 bg-brand-500/[0.08]'
-                          : 'border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/[0.15]'
-                      }`}
+                    <Link
+                      to={links.to(serviceEntryPath(s, staff))}
+                      state={IN_APP_STATE}
+                      className="relative block text-left w-full p-5 border-l-2 backdrop-blur-sm transition-all duration-300 border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/[0.15]"
                     >
                       <div className="flex items-start gap-4">
                         <div
-                          className={`w-10 h-10 rounded flex items-center justify-center shrink-0 transition-all duration-300 ${
-                            selected
-                              ? 'bg-brand-500/20 text-brand-400 shadow-lg shadow-brand-500/20'
-                              : 'bg-white/[0.04] text-white/40'
-                          }`}
+                          className="w-10 h-10 rounded flex items-center justify-center shrink-0 transition-all duration-300 bg-white/[0.04] text-white/40"
                         >
                           <Swords className="w-5 h-5" aria-hidden="true" />
                         </div>
@@ -99,7 +84,7 @@ export function CageServicePicker({
                           </div>
                         )}
                       </div>
-                    </button>
+                    </Link>
                   </GlowCard>
                 </StaggerItem>
               );

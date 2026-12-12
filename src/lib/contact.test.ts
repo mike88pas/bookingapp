@@ -27,10 +27,16 @@ describe('contactChannels', () => {
     expect(c.phoneHref).toBe('tel:+48500000001');
     expect(c.instagram).toBe('atelier.nouve');
     expect(c.address).toBe('ul. Słowackiego 1, Rynek, Krosno');
+    expect(c.hasDirectContact).toBe(true);
+  });
+
+  it('sam adres to nie kontakt bezpośredni', () => {
+    expect(contactChannels({ phone: '', city: 'Krosno' }).hasDirectContact).toBe(false);
   });
 
   it('brak obiektu kontaktu nie wywraca strony', () => {
     expect(contactChannels(undefined)).toEqual({
+      hasDirectContact: false,
       phone: null,
       phoneHref: null,
       email: null,
