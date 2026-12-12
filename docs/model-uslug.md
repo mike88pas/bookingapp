@@ -106,3 +106,31 @@ Butik Vintage Premium jest poza modelem usług — tylko treść na stronie.
 18. Dni pracy: czy sobota jest pracująca? Czy godziny obu osób są takie same?
 19. Z jakim najmniejszym wyprzedzeniem przyjmujecie rezerwację online? Do kiedy klientka może odwołać bez konsekwencji?
 20. Co mówi klientce przypomnienie przed wizytą (np. „bez makijażu")?
+
+## Pytania do salonu — druga tura (2026-12-12)
+
+Powstały po przeglądzie gotowego flow rezerwacji przez Stylistkę QA. Do odpowiedzi salonu obowiązują wartości tymczasowe; rekomendacje Stylistki QA są propozycjami, nie ustaleniami.
+
+1. Czy za późne odwołanie albo nieprzyjście coś u Was grozi, czy po prostu prosicie o telefon?
+2. Klientka umawia się na jutro i po chwili chce odwołać. Wolicie, żeby zrobiła to sama w telefonie, czy żeby dzwoniła?
+3. Ile wizyt naprzód może mieć jedna klientka na jeden numer (np. mama z córkami)? Przyjęliśmy 3.
+4. Na ile tygodni naprzód otwieracie kalendarz? Przyjęliśmy 2 miesiące.
+5. Godzina 18:00 to wyjście ostatniej klientki czy ostatnie rozpoczęcie wizyty?
+6. Czy wizyta może zacząć się o dowolnym kwadransie (np. 14:15), czy tylko o pełnej godzinie i wpół, żeby nie robiły się dziury?
+7. Aga: jakie usługi klientki najczęściej biorą razem (np. odrost + strzyżenie, strzyżenie + pielęgnacja)?
+8. Aga: czym różni się zabieg regenerujący od Hair Spa? Jedno zdanie o każdym. Mogą być w jednej grupie na liście?
+9. Aga: czy tonowanie po rozjaśnianiu wchodzi w czas i cenę balayage i blondu, czy to osobna pozycja?
+10. Aga: jak klientka ma przyjść na koloryzację — włosy umyte czy nie? Ma coś przynieść (zdjęcia)?
+11. Aga: czy klientka z alergią na farbę albo w ciąży ma Was uprzedzić przed wizytą? Jak?
+12. Kinga: co przygotować na analizę sylwetki i konsultację stylu (strój, zdjęcia ubrań)?
+13. Kinga: czy Analizy, Stylizacje i Metamorfozy mogą być na liście jedną grupą „Styl i wizerunek"?
+14. Wystarczy Wam imię i telefon klientki, czy chcecie też nazwisko?
+15. Jak można u Was płacić: gotówka, karta, BLIK?
+16. Jaki numer podać klientkom do odwołań na ostatnią chwilę? Wolicie telefon, SMS czy Instagram? Odbieracie w trakcie pracy?
+17. Co robicie, gdy klientka spóźnia się 15 minut?
+18. Gdzie najlepiej zaparkować i jak trafić do wejścia? Jedno zdanie do potwierdzenia wizyty.
+19. Sprzedajecie vouchery? Mają być widoczne na stronie?
+20. Jak chcecie się dowiadywać o nowej rezerwacji i odwołaniu (SMS, e-mail)? Która z Was?
+21. Aga: czy przy rozjaśnianiu (balayage, blond) możesz w czasie działania przyjąć inną klientkę, czy jesteś wtedy zajęta?
+
+Propozycje Stylistki QA, które te pytania rozstrzygną: odwołanie online zawsze do startu wizyty zamiast do 24 h, z oznaczeniem jako późne (1, 2); limit 5 zamiast 3 wizyt na numer (3); starty co 30 minut zamiast co 15 (6); odrost ze strzyżeniem jako osobna usługa (7); połączenie „Pielęgnacji i regeneracji" z „Hair Spa" (8) oraz Analiz, Stylizacji i Metamorfoz w „Styl i wizerunek" (13); balayage i odświeżenie blondu jako jeden segment pracy (9, 21). Bez osobnego pytania w tej turze zostają: bufor po usługach fryzjerskich (pytanie 17 pierwszej tury), czwarty próg długości włosów dla koloru (pytanie 3 pierwszej tury) oraz ceny, o które trzeba poprosić przed startem.
