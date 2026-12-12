@@ -1,0 +1,738 @@
+// Dane seeda emulatora — bez Firebase, same stałe.
+//
+// UWAGA: wszystkie czasy usług Atelier Nouvé są TYMCZASOWE (tabela „Usługi do
+// seeda" w docs/model-uslug.md) i czekają na potwierdzenie Kingi i Agi.
+// Cen salon nie podał — wszędzie `priceGr: null`. Niczego tu nie zmyślamy
+// ponad to, co jest w docs/model-uslug.md i docs/salon-atelier-nouve.md.
+//
+// Żadnych realnych danych osobowych: klientki i telefony są fikcyjne
+// (pula +48 500 000 00x), adresy kont w domenie example.com.
+import {
+  DEFAULT_BOOKING_LIMITS,
+  DEFAULT_TIMEZONE,
+} from '../../packages/shared-types/src/model/index.ts';
+import type {
+  BookingStatus,
+  DayOfWeek,
+  MinuteRange,
+  PriceType,
+  RecordSource,
+  Service,
+  ServiceCategory,
+  ServiceSegment,
+  ServiceVariant,
+  Staff,
+  StaffRole,
+  Tenant,
+} from '../../packages/shared-types/src/model/index.ts';
+
+// ------------------------------------------------------------
+// Kształty danych seeda (znaczniki czasu dokłada skrypt)
+// ------------------------------------------------------------
+
+export type SeedTenant = Omit<Tenant, 'createdAt' | 'updatedAt'>;
+export type SeedService = Omit<Service, 'updatedAt'>;
+
+export interface SeedAccount {
+  /** Stały UID w emulatorze Auth — dzięki temu seed jest idempotentny. */
+  uid: string;
+  email: string;
+  /** Hasło testowe, jawne celowo: konto istnieje wyłącznie w emulatorze. */
+  password: string;
+  displayName: string;
+  role: StaffRole;
+  staffId: string;
+}
+
+export interface SeedClient {
+  /** Klucz lokalny do powiązania z rezerwacjami; id dokumentu liczy skrypt. */
+  key: string;
+  name: string;
+  /** E.164, pula fikcyjna. */
+  phone: string;
+  notes?: string;
+  source: RecordSource;
+}
+
+export interface SeedBooking {
+  id: string;
+  /** Który z kolei dzień roboczy (pon.–pt.) po dniu uruchomienia: 1, 2, 3… */
+  workdayOffset: number;
+  staffId: string;
+  serviceId: string;
+  variantId: string;
+  startMin: number;
+  /** Klucz z `clients`; `null` = wpis z panelu bez numeru telefonu. */
+  clientKey: string | null;
+  /** Wymagane, gdy `clientKey` jest `null`. */
+  walkInName?: string;
+  status: BookingStatus;
+  source: RecordSource;
+  clientNote?: string;
+  staffNote?: string;
+  cancelledBy?: 'client' | 'staff';
+}
+
+export interface SeedBlock {
+  id: string;
+  workdayOffset: number;
+  staffId: string;
+  startMin: number;
+  endMin: number;
+  note?: string;
+}
+
+export interface SeedSalon {
+  tenant: SeedTenant;
+  staff: Staff[];
+  accounts: SeedAccount[];
+  categories: ServiceCategory[];
+  services: SeedService[];
+  /** Godziny tygodniowe per osoba (`staffId` → dni). */
+  weekly: Record<string, Record<DayOfWeek, MinuteRange[]>>;
+  clients: SeedClient[];
+  bookings: SeedBooking[];
+  blocks: SeedBlock[];
+}
+
+// ------------------------------------------------------------
+// Pomocnicze konstruktory
+// ------------------------------------------------------------
+
+const h = (hours: number, minutes = 0): number => hours * 60 + minutes;
+
+const work = (durationMin: number): ServiceSegment => ({ kind: 'work', durationMin });
+const processing = (durationMin: number): ServiceSegment => ({
+  kind: 'processing',
+  durationMin,
+});
+
+/** praca / działanie / praca */
+const wpw = (a: number, b: number, c: number): ServiceSegment[] => [
+  work(a),
+  processing(b),
+  work(c),
+];
+
+/** Jedyny wariant usługi — krok wyboru wariantu znika we flow. */
+function single(segments: ServiceSegment[], priceGr: number | null = null): ServiceVariant[] {
+  return [
+    { id: 'default', label: 'Standard', segments, priceGr, priceType: 'fixed' },
+  ];
+}
+
+/**
+ * Trzy warianty długości włosów (nazwy z docs/model-uslug.md).
+ * Cena „od", bo gęstość włosów nie jest osobną osią — ale kwoty nie znamy.
+ */
+function byLength(
+  short: ServiceSegment[],
+  medium: ServiceSegment[],
+  long: ServiceSegment[],
+): ServiceVariant[] {
+  const priceType: PriceType = 'from';
+  return [
+    { id: 'short', label: 'Krótkie — do brody', segments: short, priceGr: null, priceType },
+    { id: 'medium', label: 'Średnie — do ramion', segments: medium, priceGr: null, priceType },
+    { id: 'long', label: 'Długie — za ramiona', segments: long, priceGr: null, priceType },
+  ];
+}
+
+const NO_DAYS: Record<DayOfWeek, MinuteRange[]> = {
+  mon: [],
+  tue: [],
+  wed: [],
+  thu: [],
+  fri: [],
+  sat: [],
+  sun: [],
+};
+
+// ------------------------------------------------------------
+// Atelier Nouvé
+// ------------------------------------------------------------
+
+const NOUVE = 'atelier-nouve';
+const KINGA = 'kinga';
+const AGA = 'aga';
+
+/** 9:00–18:00 pon.–pt. Założenie do potwierdzenia (sobota nieznana). */
+const NOUVE_WEEK: Record<DayOfWeek, MinuteRange[]> = {
+  ...NO_DAYS,
+  mon: [{ startMin: h(9), endMin: h(18) }],
+  tue: [{ startMin: h(9), endMin: h(18) }],
+  wed: [{ startMin: h(9), endMin: h(18) }],
+  thu: [{ startMin: h(9), endMin: h(18) }],
+  fri: [{ startMin: h(9), endMin: h(18) }],
+};
+
+interface ServiceInput {
+  id: string;
+  name: string;
+  description: string;
+  variants: ServiceVariant[];
+  bookingMode?: 'instant' | 'request';
+  bufferAfterMin?: number;
+  preVisitNote?: string;
+}
+
+/** Nadaje kolejność w kategorii i pola wspólne. */
+function inCategory(
+  categoryId: string,
+  staffId: string,
+  inputs: ServiceInput[],
+): SeedService[] {
+  return inputs.map((input, index) => ({
+    id: input.id,
+    name: input.name,
+    description: input.description,
+    categoryId,
+    order: index + 1,
+    active: true,
+    staffIds: [staffId],
+    bookingMode: input.bookingMode ?? 'instant',
+    variants: input.variants,
+    bufferAfterMin: input.bufferAfterMin ?? 0,
+    ...(input.preVisitNote ? { preVisitNote: input.preVisitNote } : {}),
+  }));
+}
+
+const REQUEST_NOTE =
+  'Termin i czas ustalamy indywidualnie. Umów konsultację albo napisz do nas.';
+
+// Wszystkie czasy poniżej: TYMCZASOWE, do potwierdzenia przez salon.
+const nouveServices: SeedService[] = [
+  ...inCategory('strzyzenia', AGA, [
+    {
+      id: 'strzyzenie-damskie',
+      name: 'Strzyżenie damskie z modelowaniem',
+      description: 'Strzyżenie dopasowane do Twoich włosów, zakończone modelowaniem.',
+      variants: byLength([work(45)], [work(60)], [work(75)]),
+    },
+    {
+      id: 'podciecie-grzywki',
+      name: 'Podcięcie grzywki',
+      description: 'Szybkie odświeżenie grzywki między strzyżeniami.',
+      variants: single([work(15)]),
+    },
+    {
+      // Do potwierdzenia, czy salon w ogóle strzyże mężczyzn (pytanie 9).
+      id: 'strzyzenie-meskie',
+      name: 'Strzyżenie męskie',
+      description: 'Klasyczne strzyżenie męskie.',
+      variants: single([work(30)]),
+    },
+  ]),
+  ...inCategory('koloryzacje', AGA, [
+    {
+      id: 'farbowanie-odrostu',
+      name: 'Farbowanie odrostu',
+      description: 'Koloryzacja samego odrostu w dotychczasowym kolorze.',
+      variants: byLength(wpw(30, 45, 30), wpw(30, 45, 45), wpw(30, 45, 60)),
+    },
+    {
+      id: 'koloryzacja-calosciowa',
+      name: 'Koloryzacja całościowa',
+      description: 'Jednolity kolor na całej długości włosów.',
+      variants: byLength(wpw(30, 45, 30), wpw(45, 45, 45), wpw(60, 45, 60)),
+    },
+    {
+      id: 'tonowanie',
+      name: 'Tonowanie / odświeżenie koloru',
+      description: 'Odświeżenie odcienia i blasku bez zmiany koloru.',
+      // Przerwa krótsza niż 30 min nie jest segmentem — jeden segment pracy.
+      variants: byLength([work(60)], [work(75)], [work(90)]),
+    },
+    {
+      // Tryb `instant` do potwierdzenia (pytanie 7).
+      id: 'refleksy-balayage',
+      name: 'Refleksy / balayage',
+      description: 'Rozjaśnienia i refleksy z naturalnym przejściem koloru.',
+      variants: byLength(wpw(90, 30, 60), wpw(120, 30, 75), wpw(150, 30, 90)),
+    },
+    {
+      // Tryb `instant` do potwierdzenia (pytanie 7).
+      id: 'odswiezenie-blondu',
+      name: 'Odświeżenie blondu (odrost z tonowaniem)',
+      description: 'Rozjaśnienie odrostu i tonowanie całości.',
+      variants: byLength(wpw(45, 45, 60), wpw(45, 45, 75), wpw(45, 45, 90)),
+    },
+    {
+      // Jak koloryzacja całościowa, ostatni segment +30 min.
+      id: 'koloryzacja-ze-strzyzeniem',
+      name: 'Koloryzacja ze strzyżeniem',
+      description: 'Koloryzacja całościowa i strzyżenie podczas jednej wizyty.',
+      variants: byLength(wpw(30, 45, 60), wpw(45, 45, 75), wpw(60, 45, 90)),
+    },
+    {
+      id: 'korekta-koloru',
+      name: 'Korekta koloru / dekoloryzacja',
+      description: `Zmiana lub naprawa koloru wymaga obejrzenia włosów. ${REQUEST_NOTE}`,
+      bookingMode: 'request',
+      variants: [],
+    },
+    {
+      id: 'konsultacja-koloru',
+      name: 'Konsultacja koloru',
+      description: 'Rozmowa o kolorze i ocena włosów przed koloryzacją.',
+      variants: single([work(30)]),
+    },
+  ]),
+  ...inCategory('pielegnacja', AGA, [
+    {
+      id: 'zabieg-regenerujacy',
+      name: 'Zabieg regenerujący z modelowaniem',
+      description: 'Pielęgnacja dobrana do potrzeb włosów, zakończona modelowaniem.',
+      variants: byLength([work(60)], [work(75)], [work(90)]),
+    },
+  ]),
+  ...inCategory('hair-spa', AGA, [
+    {
+      id: 'rytual-hair-spa',
+      name: 'Rytuał Hair Spa',
+      description: 'Rytuał pielęgnacyjny dla włosów i skóry głowy.',
+      variants: byLength([work(75)], [work(90)], [work(90)]),
+    },
+  ]),
+  ...inCategory('przedluzanie', AGA, [
+    {
+      id: 'konsultacja-przedluzanie',
+      name: 'Konsultacja przed przedłużaniem',
+      description: 'Dobór metody, długości i koloru pasm.',
+      variants: single([work(30)]),
+    },
+    {
+      id: 'przedluzanie-zakladanie',
+      name: 'Przedłużanie — zakładanie',
+      description: `Zakładanie pasm po wcześniejszej konsultacji. ${REQUEST_NOTE}`,
+      bookingMode: 'request',
+      variants: [],
+    },
+    {
+      id: 'przedluzanie-podciagniecie',
+      name: 'Przedłużanie — podciągnięcie / zdjęcie',
+      description: `Podciągnięcie lub zdjęcie przedłużanych pasm. ${REQUEST_NOTE}`,
+      bookingMode: 'request',
+      variants: [],
+    },
+  ]),
+  ...inCategory('analizy', KINGA, [
+    {
+      id: 'analiza-kolorystyczna',
+      name: 'Analiza kolorystyczna',
+      description: 'Dobór palety kolorów, które podkreślają Twoją urodę.',
+      variants: single([work(90)]),
+      bufferAfterMin: 15,
+      preVisitNote: 'Na analizę kolorystyczną przyjdź bez makijażu.',
+    },
+    {
+      id: 'analiza-sylwetki',
+      name: 'Analiza sylwetki',
+      description: 'Określenie typu sylwetki i fasonów, które jej służą.',
+      variants: single([work(90)]),
+      bufferAfterMin: 15,
+    },
+  ]),
+  ...inCategory('stylizacje', KINGA, [
+    {
+      id: 'konsultacja-stylu',
+      name: 'Konsultacja stylu (w salonie)',
+      description: 'Rozmowa o Twoim stylu i kierunku zmian.',
+      variants: single([work(60)]),
+    },
+    {
+      id: 'kapsula-garderoby',
+      name: 'Kapsuła garderoby',
+      description: `Spójna garderoba dopasowana do Twojego stylu. ${REQUEST_NOTE}`,
+      bookingMode: 'request',
+      variants: [],
+    },
+  ]),
+  ...inCategory('metamorfozy', KINGA, [
+    {
+      id: 'konsultacja-metamorfoza',
+      name: 'Konsultacja przed metamorfozą',
+      description: 'Ustalenie zakresu i etapów metamorfozy.',
+      variants: single([work(30)]),
+    },
+    {
+      id: 'metamorfoza-wizerunkowa',
+      name: 'Metamorfoza wizerunkowa',
+      description: `Kompleksowa zmiana wizerunku. ${REQUEST_NOTE}`,
+      bookingMode: 'request',
+      variants: [],
+    },
+  ]),
+];
+
+export const atelierNouve: SeedSalon = {
+  tenant: {
+    id: NOUVE,
+    slug: NOUVE,
+    displayName: 'Atelier Nouvé',
+    tagline: 'Hair & Style Boutique',
+    timezone: DEFAULT_TIMEZONE,
+    locale: 'pl',
+    paymentMode: 'none',
+    theme: 'nouve',
+    domains: [],
+    bookingLimits: { ...DEFAULT_BOOKING_LIMITS },
+    contact: {
+      // Numery z ulotki celowo nie trafiają do repo (zasada twarda 5).
+      phone: '',
+      instagram: '@atelier.nouve',
+      addressLine: 'ul. Słowackiego 1, Rynek',
+      city: 'Krosno',
+    },
+    active: true,
+  },
+  staff: [
+    {
+      id: KINGA,
+      displayName: 'Kinga',
+      roleLabel: 'Styl i moda',
+      bio: 'Moda to coś więcej niż ubrania – to sposób wyrażania siebie. Pomagam odkrywać indywidualny styl. Tworzę stylizacje, które podkreślają osobowość, urodę i pewność siebie.',
+      order: 1,
+      active: true,
+    },
+    {
+      id: AGA,
+      displayName: 'Aga',
+      roleLabel: 'Fryzjerstwo',
+      bio: 'Specjalizuję się w koloryzacjach, blondach, strzyżeniach i świadomej pielęgnacji włosów. Wierzę, że piękne włosy są częścią spójnego stylu.',
+      order: 2,
+      active: true,
+    },
+  ],
+  accounts: [
+    {
+      uid: 'seed-nouve-kinga',
+      email: 'kinga.nouve@example.com',
+      password: 'emulator-kinga-123',
+      displayName: 'Kinga (test)',
+      role: 'owner',
+      staffId: KINGA,
+    },
+    {
+      uid: 'seed-nouve-aga',
+      email: 'aga.nouve@example.com',
+      password: 'emulator-aga-123',
+      displayName: 'Aga (test)',
+      role: 'staff',
+      staffId: AGA,
+    },
+  ],
+  categories: [
+    { id: 'strzyzenia', name: 'Strzyżenia', order: 1, active: true },
+    {
+      id: 'koloryzacje',
+      name: 'Koloryzacje',
+      description: 'Nie wiesz, co wybrać? Umów konsultację koloru.',
+      order: 2,
+      active: true,
+    },
+    { id: 'pielegnacja', name: 'Pielęgnacja i regeneracja', order: 3, active: true },
+    { id: 'hair-spa', name: 'Hair Spa', order: 4, active: true },
+    { id: 'przedluzanie', name: 'Przedłużanie', order: 5, active: true },
+    { id: 'analizy', name: 'Analizy', order: 6, active: true },
+    { id: 'stylizacje', name: 'Stylizacje', order: 7, active: true },
+    { id: 'metamorfozy', name: 'Metamorfozy', order: 8, active: true },
+  ],
+  services: nouveServices,
+  weekly: { [KINGA]: NOUVE_WEEK, [AGA]: NOUVE_WEEK },
+  // Klientki FIKCYJNE: imiona zmyślone, telefony z puli +48 500 000 00x.
+  clients: [
+    { key: 'c1', name: 'Testowa Alicja', phone: '+48500000001', source: 'online' },
+    { key: 'c2', name: 'Testowa Beata', phone: '+48500000002', source: 'online' },
+    {
+      key: 'c3',
+      name: 'Testowa Celina',
+      phone: '+48500000003',
+      notes: 'Klientka przykładowa z seeda (wpis z panelu).',
+      source: 'panel',
+    },
+    { key: 'c4', name: 'Testowa Dorota', phone: '+48500000004', source: 'online' },
+    { key: 'c5', name: 'Testowa Ewa', phone: '+48500000005', source: 'online' },
+  ],
+  bookings: [
+    // --- 1. dzień roboczy ---
+    {
+      // Koloryzacja z segmentem `processing`: 9:00–9:45 / 9:45–10:30 / 10:30–11:15
+      id: 'seed-nouve-01',
+      workdayOffset: 1,
+      staffId: AGA,
+      serviceId: 'koloryzacja-calosciowa',
+      variantId: 'medium',
+      startMin: h(9),
+      clientKey: 'c1',
+      status: 'confirmed',
+      source: 'online',
+      clientNote: 'Wiadomość przykładowa: chciałabym cieplejszy odcień.',
+    },
+    {
+      id: 'seed-nouve-02',
+      workdayOffset: 1,
+      staffId: AGA,
+      serviceId: 'strzyzenie-damskie',
+      variantId: 'short',
+      startMin: h(13),
+      clientKey: 'c2',
+      status: 'confirmed',
+      source: 'online',
+    },
+    {
+      // Bufor 15 min po analizie: 11:30–11:45 jako `work` w dokumencie dnia.
+      id: 'seed-nouve-03',
+      workdayOffset: 1,
+      staffId: KINGA,
+      serviceId: 'analiza-kolorystyczna',
+      variantId: 'default',
+      startMin: h(10),
+      clientKey: 'c4',
+      status: 'confirmed',
+      source: 'online',
+    },
+    // --- 2. dzień roboczy ---
+    {
+      // Odrost: 14:00–14:30 / 14:30–15:15 / 15:15–16:15
+      id: 'seed-nouve-04',
+      workdayOffset: 2,
+      staffId: AGA,
+      serviceId: 'farbowanie-odrostu',
+      variantId: 'long',
+      startMin: h(14),
+      clientKey: 'c3',
+      status: 'confirmed',
+      source: 'panel',
+      staffNote: 'Notatka przykładowa personelu.',
+    },
+    {
+      // Wpis z panelu „na zakładkę" w czasie działania farby (14:30–14:45),
+      // bez numeru telefonu — `clientId` i `clientPhone` są `null`.
+      id: 'seed-nouve-05',
+      workdayOffset: 2,
+      staffId: AGA,
+      serviceId: 'podciecie-grzywki',
+      variantId: 'default',
+      startMin: h(14, 30),
+      clientKey: null,
+      walkInName: 'Testowa Franciszka',
+      status: 'confirmed',
+      source: 'panel',
+    },
+    {
+      id: 'seed-nouve-06',
+      workdayOffset: 2,
+      staffId: KINGA,
+      serviceId: 'konsultacja-stylu',
+      variantId: 'default',
+      startMin: h(12),
+      clientKey: 'c1',
+      status: 'confirmed',
+      source: 'online',
+    },
+    // --- 3. dzień roboczy ---
+    {
+      id: 'seed-nouve-07',
+      workdayOffset: 3,
+      staffId: AGA,
+      serviceId: 'rytual-hair-spa',
+      variantId: 'medium',
+      startMin: h(10),
+      clientKey: 'c5',
+      status: 'confirmed',
+      source: 'online',
+    },
+    {
+      // Odwołana — istnieje jako rezerwacja, ale NIE ma jej w dokumencie dnia.
+      id: 'seed-nouve-08',
+      workdayOffset: 3,
+      staffId: AGA,
+      serviceId: 'konsultacja-koloru',
+      variantId: 'default',
+      startMin: h(15),
+      clientKey: 'c2',
+      status: 'cancelled',
+      source: 'online',
+      cancelledBy: 'client',
+    },
+    {
+      id: 'seed-nouve-09',
+      workdayOffset: 3,
+      staffId: KINGA,
+      serviceId: 'analiza-sylwetki',
+      variantId: 'default',
+      startMin: h(15),
+      clientKey: 'c4',
+      status: 'confirmed',
+      source: 'online',
+    },
+  ],
+  blocks: [
+    {
+      id: 'seed-nouve-block-01',
+      workdayOffset: 1,
+      staffId: AGA,
+      startMin: h(12),
+      endMin: h(12, 30),
+      note: 'Przerwa (blokada przykładowa)',
+    },
+  ],
+};
+
+// ------------------------------------------------------------
+// milosz-mma — dane przeniesione ze starych skryptów seed
+// (seed-milosz.ts, seed-availability*.mjs) na nowy model.
+// ------------------------------------------------------------
+
+const MMA = 'milosz-mma';
+const MILOSZ = 'milosz';
+
+/** Stara usługa = jeden wariant z jednym segmentem `work`, cena stała. */
+function mmaService(
+  order: number,
+  id: string,
+  name: string,
+  durationMin: number,
+  priceGr: number,
+  description: string,
+): SeedService {
+  return {
+    id,
+    name,
+    description,
+    categoryId: 'mma',
+    order,
+    active: true,
+    staffIds: [MILOSZ],
+    bookingMode: 'instant',
+    variants: single([work(durationMin)], priceGr),
+    bufferAfterMin: 0,
+  };
+}
+
+const MMA_WEEKDAY: MinuteRange[] = [
+  { startMin: h(9), endMin: h(12) },
+  { startMin: h(15), endMin: h(19) },
+];
+
+export const miloszMma: SeedSalon = {
+  tenant: {
+    id: MMA,
+    slug: MMA,
+    displayName: 'Miłosz Kornasiewicz',
+    timezone: DEFAULT_TIMEZONE,
+    locale: 'pl',
+    // Stary seed miał pola Stripe z `stripeOnboardingComplete: false`.
+    // Nowy model ich nie ma, a kodu Stripe nie ruszamy (zasada twarda 8),
+    // więc w emulatorze salon działa bez płatności online.
+    paymentMode: 'none',
+    theme: 'cage',
+    domains: [],
+    bookingLimits: { ...DEFAULT_BOOKING_LIMITS },
+    contact: { phone: '', city: 'Krosno' },
+    active: true,
+  },
+  staff: [
+    {
+      id: MILOSZ,
+      displayName: 'Miłosz Kornasiewicz',
+      roleLabel: 'Trener MMA / zawodnik',
+      bio: 'Zawodowy zawodnik MMA i trener. Prowadzę treningi 1-on-1 oraz grupowe w klubie MMA Krosno.',
+      order: 1,
+      active: true,
+    },
+  ],
+  accounts: [
+    {
+      uid: 'seed-mma-milosz',
+      email: 'milosz.mma@example.com',
+      password: 'emulator-milosz-123',
+      displayName: 'Miłosz (test)',
+      role: 'owner',
+      staffId: MILOSZ,
+    },
+  ],
+  categories: [{ id: 'mma', name: 'MMA', order: 1, active: true }],
+  services: [
+    mmaService(
+      1,
+      'svc-1on1',
+      'Trening indywidualny 1-on-1',
+      60,
+      18000,
+      'Indywidualny trening MMA dopasowany do Twojego poziomu.',
+    ),
+    mmaService(
+      2,
+      'svc-group-mma',
+      'Grupowy trening MMA',
+      90,
+      7000,
+      'Grupowe zajęcia MMA w klubie MMA Krosno.',
+    ),
+    mmaService(
+      3,
+      'svc-sparring',
+      'Sparring kontrolowany',
+      60,
+      12000,
+      'Sparring z kontrolowanym kontaktem pod okiem trenera.',
+    ),
+    // Stary seed nie miał opisu tej usługi.
+    mmaService(4, 'svc-boks', 'Trening boksu 1-on-1', 60, 15000, ''),
+  ],
+  weekly: {
+    [MILOSZ]: {
+      mon: MMA_WEEKDAY,
+      tue: MMA_WEEKDAY,
+      wed: MMA_WEEKDAY,
+      thu: MMA_WEEKDAY,
+      fri: MMA_WEEKDAY,
+      sat: [{ startMin: h(10), endMin: h(14) }],
+      sun: [],
+    },
+  },
+  clients: [
+    { key: 'm1', name: 'Testowy Adam', phone: '+48500000006', source: 'online' },
+    { key: 'm2', name: 'Testowy Bartek', phone: '+48500000007', source: 'online' },
+  ],
+  bookings: [
+    {
+      id: 'seed-mma-01',
+      workdayOffset: 1,
+      staffId: MILOSZ,
+      serviceId: 'svc-1on1',
+      variantId: 'default',
+      startMin: h(9),
+      clientKey: 'm1',
+      status: 'confirmed',
+      source: 'online',
+    },
+    {
+      id: 'seed-mma-02',
+      workdayOffset: 1,
+      staffId: MILOSZ,
+      serviceId: 'svc-sparring',
+      variantId: 'default',
+      startMin: h(16),
+      clientKey: 'm2',
+      status: 'confirmed',
+      source: 'online',
+    },
+    {
+      id: 'seed-mma-03',
+      workdayOffset: 2,
+      staffId: MILOSZ,
+      serviceId: 'svc-boks',
+      variantId: 'default',
+      startMin: h(17),
+      clientKey: 'm1',
+      status: 'confirmed',
+      source: 'online',
+    },
+  ],
+  blocks: [],
+};
+
+export const SALONS: SeedSalon[] = [atelierNouve, miloszMma];
