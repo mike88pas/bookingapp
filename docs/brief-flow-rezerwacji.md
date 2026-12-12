@@ -1,6 +1,6 @@
 # Brief Art Directora: flow rezerwacji klientki (zadanie 7 Sprintu 2, F1)
 
-Stan na 2026-12-12. Dotyczy struktury, hierarchii i ergonomii w neutralnym motywie domyślnym; wygląd Nouvé to F3 i ma być tylko podmianą tokenów. Wszystko projektujemy na 375 px.
+Stan na 2026-12-12; punkt 12 dopisany wieczorem po przeglądzie kroku terminu i ma pierwszeństwo przed wcześniejszymi punktami. Dotyczy struktury, hierarchii i ergonomii w neutralnym motywie domyślnym; wygląd Nouvé to F3 i ma być tylko podmianą tokenów. Wszystko projektujemy na 375 px.
 
 Werdykt dla ekranów ze Sprintu 1: **poprawki**. Tokeny, spokój i semantyka są dobre, ale katalog jest za długi, a rezerwacja rozwijana wewnątrz karty usługi nie nadaje się do rozbudowy o termin i formularz.
 
@@ -162,3 +162,16 @@ Zostają: użycie tokenów, cele dotyku 44 px, nazwy wariantów odniesione do ci
 7. Krok danych: pusty (MMA); z błędami; z otwartą klawiaturą; z `preVisitNote` i ceną „od"; błąd z serwera.
 8. Ekran po rezerwacji (MMA); zarządzanie z linku; odwołanie; zmiana terminu; termin odwołania minął; zły link.
 9. Krok terminu i krok danych na 320 px i przy tekście 200%; fokus klawiatury na godzinie; inna strefa czasowa przeglądarki.
+
+## 12. Decyzje po przeglądzie kroku terminu (2026-12-12, wieczór)
+
+Werdykt dla kroku terminu z części 2 (commit `b9960a4`): **zaakceptowany z pięcioma poprawkami**, które Frontend wprowadza w części 3. Poniższe decyzje zmieniają albo doprecyzowują punkty 3, 4, 5, 7, 8 i 9.
+
+1. **Skróty dni tygodnia** w pasku dni są dwuliterowe — zaakceptowane (doprecyzowanie punktu 3).
+2. **Pole dnia na 320 px** może mieć co najmniej 36×64 px. To jawny wyjątek od reguły celu dotyku 44×44 px z punktu 7 i dotyczy tylko paska dni na szerokości 320 px.
+3. **Linia „wariant · osoba"** zastępuje kartę z wybraną usługą na ekranie terminu — jedna linia tekstu zamiast karty.
+4. **Dolny pasek bez cienia.** Token `shadow-bar` z punktu 8 nie jest używany w dolnym pasku.
+5. **Siatka godzin ma najwyżej 4 kolumny** (punkt 3); schodzenie do 3 kolumn na wąskim ekranie i przy tekście 200% z punktu 9 pozostaje.
+6. **Katalog o długości około 3,9 ekranu jest zaakceptowany** (cel z punktu 4 brzmiał „około trzech ekranów"). Dalsze skracanie tylko treścią — to sprawa dla Stylistki QA i salonu, nie dla układu.
+7. **Karta „Najbliższy wolny termin"** (zmiana reguły ze „Skrótu" w punkcie 3): pokazujemy ją tylko wtedy, gdy zaznaczony dzień jest inny niż dzień najbliższego wolnego terminu.
+8. **Nowa rola typografii `type-date`** — dopisana do ról tekstu z punktu 8.

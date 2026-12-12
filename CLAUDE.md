@@ -26,7 +26,7 @@ Komunikacja: **polski**.
 |---|---|---|
 | Seed | Blueprint, backlog, zespół agentów | zrobione 2026-12-11 |
 | F0 | Fundamenty: test deployu funkcji, narzędzia, nowy model danych i reguły | zamknięte warunkowo 2026-12-12 (reguły i nowa strona niewdrożone na dev) |
-| F1 | Rdzeń rezerwacji: silnik terminów, funkcje, flow klientki | w toku (Sprint 2) |
+| F1 | Rdzeń rezerwacji: silnik terminów, funkcje, flow klientki | w toku (Sprint 2: strona serwera i flow klientki gotowe w emulatorze, niewdrożone) |
 | F2 | Panel Kingi i Agi + instalacja na telefonie | po F1 |
 | F3 | Motyw Nouvé i strona-wizytówka | po F1 (może iść równolegle z F2) |
 | F4 | SMS i e-mail, uruchomienie na domenie salonu | po F2 i F3 |
@@ -51,7 +51,7 @@ Dane salonu (usługi, teksty, wygląd z ulotki, godziny): `docs/salon-atelier-no
 - React 19 + Vite 7 + TypeScript (strict) + Tailwind v4; react-router 7
 - Firebase: Firestore i Functions v2 w `europe-central2`, Auth (tylko personel; klientki rezerwują bez konta), Hosting
 - E-mail: Resend. SMS: SMSAPI.pl (F4). Stripe Connect: uśpiony
-- Workspaces npm: `./` (aplikacja), `packages/shared-types`; dojdą `packages/booking-core` (F1) i `sites/nouve` (F3). `functions` jest poza workspaces: ma własny `package-lock.json`, Node 24, bundlowanie esbuildem (`functions/build.mjs`), pakiety `packages/*` są wbudowywane w paczkę
+- Workspaces npm: `./` (aplikacja), `packages/shared-types`, `packages/booking-core`; dojdzie `sites/nouve` (F3). `functions` jest poza workspaces: ma własny `package-lock.json`, Node 24, bundlowanie esbuildem (`functions/build.mjs`), pakiety `packages/*` są wbudowywane w paczkę
 - Projekty Firebase: `bookingapp-dev` (domyślny), `bookingapp-prod`
 
 ## Komendy
@@ -63,6 +63,7 @@ npm run dev            # Vite, port 5173
 npm run build          # tsc -b && vite build
 npm run lint && npm run typecheck && npm test   # bramki
 npm run test:rules     # testy reguł Firestore w emulatorze
+npm run test:functions # testy funkcji rezerwacji w emulatorze
 npm run emulators      # emulatory Firebase
 npm run seed:emulator  # dane obu salonów do emulatora (wymaga emulatorów Firestore i Auth)
 npm run dev:emulators  # Vite połączony z emulatorami
@@ -77,11 +78,12 @@ npm run deploy:prod    # celowo zablokowane do F4
 - Teksty dla klientek z polskimi znakami (UTF-8). Wyjątek: treść SMS bez znaków diakrytycznych (koszt). To zastępuje dawną regułę „ASCII w stringach".
 - Region `europe-central2` wszędzie.
 
-## Znane wady i długi (stan po Sprincie 1)
+## Znane wady i długi (stan 2026-12-12, Sprint 2 w toku)
 
-- Rezerwacja online jest wyłączona do czasu funkcji `createBooking` (F1); silnika terminów `packages/booking-core` jeszcze nie ma.
+- Rezerwacja, odwołanie i zmiana terminu działają wyłącznie w emulatorze. W chmurze funkcje rezerwacji wyłącza flaga środowiskowa `BOOKING_FUNCTIONS_IN_CLOUD` (`functions/build.mjs`), bo wymagają Secret Managera i sekretu `BOOKING_HMAC_KEY`; na `bookingapp-dev` jest wdrożony tylko `ping`.
 - Reguły Firestore i nowa aplikacja nie są wdrożone; hosting dev i prod serwuje starą wersję z kwietnia. Reguły, aplikację i dane salonu wdraża się razem.
-- Stare funkcje (Stripe, Resend, Kalendarz Google) są wyłączone z eksportu w `functions/src/index.ts`; `calendar/auth.ts` nie nadaje się do włączenia w obecnej postaci.
+- Stary kod funkcji (Stripe, Resend, Kalendarz Google) leży uśpiony w `functions/legacy/` i nie wchodzi do bundla; `calendar/auth.ts` nie nadaje się do włączenia w obecnej postaci.
 - Uśpiony kod w `src/` (potwierdzenie płatności, pakiety, vouchery, Kalendarz Google) nadal importuje stare typy.
-- `firestore.indexes.json` opisuje stary model; `firebase-functions` i `firebase-admin` czekają na aktualizację.
+- `firestore.indexes.json` opisuje stary model (do przepisania przed wdrożeniem na dev).
+- Numer telefonu klientki nie jest weryfikowany do czasu SMS-ów w F4. App Check jest wyłączony (`ENFORCE_APP_CHECK`). Brak skryptu na rotację klucza HMAC i brak `rebuildDayIndex`. Paczka frontendu ma około 700 kB przy progu 500 kB.
 - Na Windows testy uruchamiaj przez `npm test` (launcher `scripts/run-vitest.mjs`), nie bezpośrednio `npx vitest`.

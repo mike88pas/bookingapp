@@ -25,6 +25,8 @@ Zmiany po Sprincie 1 (2026-12-12):
 - Ustalenia techniczne Sprintu 1 wpisane w punkty 1, 2, 9 i 10 architektury: role `owner`/`staff` z claimem `staffId`, trzy poziomy danych personelu, `startAt`/`endAt` jako pola pochodne, tor wdrażania funkcji.
 - Pytania do Kingi i Agi (20 pytań z `docs/model-uslug.md`) Michał wysyła sam.
 
+Zmiany w Sprincie 2 (2026-12-12): ustalenia techniczne rdzenia rezerwacji wpisane w punkty 11–16 architektury. Są to rozstrzygnięcia wykonawcze sesji głównej i inżynierów, sprawdzone przez Code Reviewera; nie zmieniają decyzji D1–D8.
+
 ## Zespół agentów (wzorzec FormaOS / Monolith)
 
 Nowe pliki w `~/bookingapp/.claude/agents/`:
@@ -57,6 +59,12 @@ Planowanie w tej sesji wykonali: 2× Explore (kod, agenci/pamięć) i architekt 
 8. **Strona-wizytówka jako osobny statyczny serwis** (Astro, `sites/nouve`) na domenie salonu, z cennikiem pobieranym z Firestore przy budowaniu i danymi strukturalnymi `HairSalon`. Rezerwacja na `rezerwacja.<domena>` (wspólna aplikacja, salon rozpoznawany po hoście; `/b/:slug` jako zapas). Panel na centralnej domenie aplikacji.
 9. **Aktualizacje zależności tylko blokujące:** Node 24 dla Functions (D8; pierwotnie Node 22), `firebase-functions`, `firebase-admin` (aktualizacja na wejściu F1). Stripe zostaje na 17 (uśpiony kod).
 10. **Tor wdrażania funkcji** (Sprint 1, commit `7858977`): `functions` jest **poza workspaces npm** i ma własny `package-lock.json` (po `npm install` trzeba `npm run functions:install`); kod funkcji razem z pakietami workspace (`shared-types`, `booking-core`) jest **bundlowany esbuildem** (`functions/build.mjs`) do jednego pliku, bo zależność workspace nie dociera do Cloud Build; `predeploy` robi typecheck i build. Wynika z tego: ciężkie pakiety ładujemy leniwie, sekret deklarujemy w module ładowanym tylko przez funkcję, która go używa. `npm run deploy:prod` jest zablokowany do F4 — pełne wdrożenie z nowymi regułami bez nowej aplikacji i danych wyłączyłoby stronę.
+11. **Dwa bundle funkcji i flaga `BOOKING_FUNCTIONS_IN_CLOUD`** (Sprint 2). `functions/build.mjs` buduje `lib/index.js` (funkcje bez sekretów, dziś `ping`), `lib/booking.js` (funkcje rezerwacji, deklarują sekret `BOOKING_HMAC_KEY`) i punkt wejścia `lib/main.js`. Powód: narzędzie Firebase ogląda wszystkie eksportowane funkcje, także przy wdrażaniu jednej, i samo włącza API Secret Managera, gdy któraś ma sekret. Flaga jest zmienną środowiskową czytaną przy budowaniu; tylko wartość `true` włącza funkcje rezerwacji w chmurze. Domyślnie działają wyłącznie w emulatorze. Włączenie wymaga zgody Michała na Secret Managera. To zastępuje zapis „jeden plik bundla" z punktu 10.
+12. **Identyfikatory i token przez HMAC-SHA256** z kluczem `BOOKING_HMAC_KEY`, osobny podklucz dla każdego zastosowania. Identyfikator klientki powstaje z identyfikatora salonu i telefonu w E.164, więc nie da się go odwrócić przez przeliczenie wszystkich numerów, a ten sam numer daje różne identyfikatory w różnych salonach. Identyfikator rezerwacji powstaje z salonu, klientki i klucza idempotencji. Token zarządzania wizytą (256 bitów) powstaje z salonu, rezerwacji i klucza idempotencji; **w bazie jest tylko jego skrót SHA-256**. W emulatorze, seedzie i testach działa stały klucz testowy z repo, którego kod nie przyjmuje poza emulatorem. Skutek: rotacja klucza zmienia identyfikatory klientek i wymaga skryptu migracyjnego (jeszcze go nie ma).
+13. **Idempotencja `createBooking`.** Przeglądarka losuje klucz idempotencji raz dla jednej próby rezerwacji. Ponowienie z tym samym kluczem trafia na ten sam dokument, niczego nie zapisuje drugi raz i zwraca ten sam token — dlatego token jest wyliczany, a nie losowany. Klucz idempotencji nie jest zapisywany w bazie.
+14. **Link wizyty z tokenem we fragmencie adresu:** `/b/:tenantSlug/wizyta/:bookingId#t=<token>`. Fragment nie trafia do logów serwera ani do nagłówka Referer. Funkcje `getBooking`, `cancelBooking` i `rescheduleBooking` porównują skrót tokenu; zły token i brak wizyty dają tę samą odpowiedź.
+15. **Limity prób w kolekcji `rateLimits`** (kolekcja główna, niedostępna z przeglądarki). Liczniki w stałych oknach czasu; identyfikator dokumentu to HMAC, więc w bazie nie ma adresów IP, numerów telefonów ani identyfikatorów wizyt. Progi tymczasowe: 20 wywołań na 10 minut na adres i 8 na 10 minut na numer dla `createBooking`, 30 utworzonych rezerwacji na godzinę na salon, 120 na 10 minut na adres i 40 na 10 minut na wizytę dla funkcji z tokenem. Stare liczniki ma usuwać polityka TTL na polu `expiresAt` (konfiguracja chmury, do zrobienia przy wdrożeniu). App Check ma jeden przełącznik, stałą `ENFORCE_APP_CHECK`, dziś wyłączony.
+16. **Kopia ceny i czasu w rezerwacji.** Rezerwacja przechowuje cenę, czas i bufor z chwili umówienia. Zmiana terminu używa tej kopii, a nie bieżącego dokumentu usługi — późniejsza zmiana cennika albo czasu usługi nie zmienia umówionej wizyty.
 
 ## Fazy
 
@@ -108,5 +116,8 @@ Planowanie w tej sesji wykonali: 2× Explore (kod, agenci/pamięć) i architekt 
 - Notatki o alergiach to dane o zdrowiu — osobne pole, ujęte w umowie powierzenia.
 - Telefon klientki jest kopiowany do rezerwacji — usunięcie danych klientki na żądanie musi objąć kartę i rezerwacje (do zaprojektowania z kartą klientki w F2).
 - Wdrożenie nowych reguł bez nowej aplikacji i danych wyłącza stronę — reguły, indeksy, dane i hosting wdrażamy razem; `firestore.indexes.json` opisuje jeszcze stary model.
-- Wszystkie funkcje są w jednym pliku bundla — ciężki pakiet zaimportowany na górze spowalnia zimny start każdej funkcji.
+- Funkcje rezerwacji są w jednym pliku bundla (`lib/booking.js`) — ciężki pakiet zaimportowany na górze spowalnia zimny start każdej z nich.
 - Limity domen Firebase Hosting wystarczą na dziesiątki salonów; przy setkach potrzebna warstwa proxy.
+- Numer telefonu nie jest weryfikowany do czasu SMS-ów w F4: można zarezerwować na cudzy numer albo wyczerpać komuś limit, a kody `phone_limit_reached` i `online_booking_blocked` zdradzają informację o numerze. Ryzyko przyjęte tymczasowo, do potwierdzenia przez Michała.
+- Rotacja klucza HMAC bez skryptu migracyjnego odcina istniejące karty klientek od nowych rezerwacji.
+- Limit prób na adres ma sens tylko wtedy, gdy funkcja w chmurze widzi adres klientki — do sprawdzenia przy wdrożeniu na dev.
