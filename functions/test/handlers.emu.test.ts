@@ -222,7 +222,7 @@ describe('limity zapytań', () => {
     await handleCreateBooking(ctx(ip(99)), otherSalonRequest());
   });
 
-  it('createBooking: godzinowy sufit salonu liczy tylko utworzone rezerwacje', async () => {
+  it('createBooking: godzinowy sufit salonu liczy tylko utworzone rezerwacje i ma własny sygnał `scope: salon`', async () => {
     const rule = RATE_LIMITS.createPerTenantHour;
     const first = request();
     await handleCreateBooking(ctx(ip(1)), first);
@@ -240,12 +240,21 @@ describe('limity zapytań', () => {
     expect(await counter(rule, SALON)).toBe(rule.max);
 
     // Sufit osiągnięty: nowa rezerwacja z nowego adresu i numeru jest odrzucona, nic nie powstaje.
+    // Odmowa jest rozróżnialna (`scope: 'salon'`), a log nazywa regułę.
     const before = await countDocs();
-    expect(
-      await publicError(
-        handleCreateBooking(ctx(ip(5)), request({ clientPhone: phone(4), startMin: hm(14) })),
-      ),
-    ).toMatchObject(TOO_MANY);
+    const lines: LogLine[] = [];
+    const refused = await publicError(
+      handleCreateBooking(ctx(ip(5), lines), request({ clientPhone: phone(4), startMin: hm(14) })),
+    );
+    expect(refused.status).toBe('resource-exhausted');
+    expect(refused.details).toEqual({ code: 'too_many_attempts', scope: 'salon' });
+    expect(lines).toEqual([
+      {
+        level: 'info',
+        event: 'createBooking.refused',
+        fields: { details: { code: 'too_many_attempts', scope: 'salon' }, rule: 'create-tenant' },
+      },
+    ]);
     expect(await countDocs()).toEqual(before);
     expect(await counter(rule, SALON)).toBe(rule.max);
 
@@ -257,40 +266,156 @@ describe('limity zapytań', () => {
     );
   });
 
-  it('funkcje z tokenem: limit na wizytę zatrzymuje zgadywanie tokenu z wielu adresów', async () => {
+  it('createBooking: przy pełnym suficie salonu ponowienie nadal zwraca link do istniejącej wizyty', async () => {
+    const rule = RATE_LIMITS.createPerTenantHour;
+    const first = request();
+    const created = await handleCreateBooking(ctx(ip(1)), first);
+    for (let i = 1; i < rule.max; i += 1) await recordRateLimit(db(), KEY, rule, SALON, NOW);
+    expect(await counter(rule, SALON)).toBe(rule.max);
+
+    // Odpowiedź zginęła po drodze — formularz ponawia tym samym kluczem.
+    const lines: LogLine[] = [];
+    const replay = await handleCreateBooking(ctx(ip(1), lines), first);
+    expect(replay).toEqual(created);
+    expect(lines.map((l) => l.event)).toEqual(['createBooking.replayed']);
+    expect(await counter(rule, SALON)).toBe(rule.max);
+
+    // Nowa rezerwacja (inny klucz) jest w tym czasie odrzucana sufitem; ta sama
+    // klientka z nowym kluczem na ten sam termin — też (to nie jest ponowienie).
+    for (const body of [request({ clientPhone: phone(2), startMin: hm(12) }), request()]) {
+      expect((await publicError(handleCreateBooking(ctx(ip(2)), body))).details).toEqual({
+        code: 'too_many_attempts',
+        scope: 'salon',
+      });
+    }
+    expect(await countDocs()).toMatchObject({ bookings: 1, clients: 1 });
+  });
+
+  it('limity adresu i numeru nie mają `scope`, a log odmowy nazywa regułę', async () => {
+    const lines: LogLine[] = [];
+    for (let i = 0; i < RATE_LIMITS.createPerPhone.max; i += 1) {
+      await publicError(handleCreateBooking(ctx(ip(10 + i)), request({ serviceId: 'wylaczona', variantId: 'default' })));
+    }
+    const byPhone = await publicError(handleCreateBooking(ctx(ip(50), lines), request()));
+    expect(byPhone.details).toEqual({ code: 'too_many_attempts' });
+
+    for (let i = 0; i < RATE_LIMITS.createPerIp.max; i += 1) {
+      await publicError(handleCreateBooking(ctx(ip(60)), {}));
+    }
+    const byIp = await publicError(handleCreateBooking(ctx(ip(60), lines), request({ clientPhone: phone(2) })));
+    expect(byIp.details).toEqual({ code: 'too_many_attempts' });
+
+    const access = { tenantId: SALON, bookingId: 'b1', manageToken: 'x' };
+    for (let i = 0; i < RATE_LIMITS.managePerBooking.max; i += 1) {
+      await publicError(handleGetBooking(ctx(ip(70)), access));
+    }
+    const byBooking = await publicError(handleGetBooking(ctx(ip(70), lines), access));
+    expect(byBooking.details).toEqual({ code: 'too_many_attempts' });
+
+    expect(lines.map((l) => [l.event, l.fields])).toEqual([
+      ['createBooking.refused', { details: { code: 'too_many_attempts' }, rule: 'create-phone' }],
+      ['createBooking.refused', { details: { code: 'too_many_attempts' }, rule: 'create-ip' }],
+      ['getBooking.refused', { details: { code: 'too_many_attempts' }, rule: 'manage-booking' }],
+    ]);
+    expect(await countDocs()).toMatchObject({ bookings: 0 });
+  }, 60_000);
+
+  it('funkcje z tokenem: cudzy adres nie blokuje właścicielki wizyty', async () => {
     const { max, windowSec } = RATE_LIMITS.managePerBooking;
     const created = await handleCreateBooking(ctx(ip(1)), request());
     const access = { tenantId: SALON, bookingId: created.bookingId, manageToken: created.manageToken };
 
-    const guesses = await Promise.all(
-      Array.from({ length: max }, (_, i) =>
-        publicError(
-          [handleGetBooking, handleCancelBooking, handleRescheduleBooking][i % 3](ctx(ip(i + 2)), {
+    // Obcy zna identyfikator wizyty (jest w dokumencie dnia) i z jednego adresu
+    // zgaduje token aż do wyczerpania swojej puli — i jeszcze trochę.
+    const stranger = ip(66);
+    const guesses: PublicError[] = [];
+    for (let i = 0; i < max + 5; i += 1) {
+      guesses.push(
+        await publicError(
+          [handleGetBooking, handleCancelBooking, handleRescheduleBooking][i % 3](ctx(stranger), {
             ...access,
             manageToken: `zgadywany-${i}`,
             date: DATE,
             startMin: hm(15),
           }),
         ),
-      ),
-    );
-    expect(guesses.every((e) => e.status === 'not-found')).toBe(true);
+      );
+    }
+    expect(guesses.filter((e) => e.status === 'not-found')).toHaveLength(max);
+    expect(guesses.filter((e) => e.status === 'resource-exhausted')).toHaveLength(5);
+    // Obcy jest zablokowany na tej wizycie nawet z poprawnym tokenem…
+    expect(await publicError(handleGetBooking(ctx(stranger), access))).toMatchObject(TOO_MANY);
+    expect(await counter(RATE_LIMITS.managePerBooking, `${SALON}|${created.bookingId}|${stranger}`)).toBe(max + 6);
 
-    // Limit wyczerpany: nawet poprawny token z nowego adresu dostaje odmowę, bez zmiany wizyty.
-    expect(await publicError(handleCancelBooking(ctx(ip(200)), access))).toMatchObject(TOO_MANY);
-    expect(await publicError(handleGetBooking(ctx(ip(201)), access))).toMatchObject(TOO_MANY);
-    expect((await bookingsOf())[0].status).toBe('confirmed');
+    // …a właścicielka z własnego adresu czyta, zmienia i odwołuje wizytę bez przeszkód.
+    expect(await handleGetBooking(ctx(ip(1)), access)).toMatchObject({ status: 'confirmed', canCancel: true });
+    expect(
+      await handleRescheduleBooking(ctx(ip(1)), { ...access, date: DATE, startMin: hm(15) }),
+    ).toMatchObject({ startMin: hm(15) });
+    expect(await handleCancelBooking(ctx(ip(1)), access)).toMatchObject({ status: 'cancelled' });
+    expect(await counter(RATE_LIMITS.managePerBooking, `${SALON}|${created.bookingId}|${ip(1)}`)).toBe(3);
 
-    // Inna wizyta nie jest dotknięta; ta sama — po upływie okna znów dostępna.
-    const second = await handleCreateBooking(ctx(ip(1)), request({ clientPhone: phone(2), startMin: hm(12) }));
-    await handleGetBooking(ctx(ip(200)), {
-      tenantId: SALON,
-      bookingId: second.bookingId,
-      manageToken: second.manageToken,
-    });
-    expect(await handleGetBooking(ctx(ip(200), [], NOW + windowSec * 1000), access)).toMatchObject({
-      status: 'confirmed',
-    });
+    // Obcy po upływie okna dostaje z powrotem zwykłą odpowiedź (zły token = brak wizyty).
+    expect(
+      (await publicError(handleGetBooking(ctx(stranger, [], NOW + windowSec * 1000), { ...access, manageToken: 'x' }))).status,
+    ).toBe('not-found');
+  }, 60_000);
+
+  it('adresy IPv6 z jednego prefiksu /64 dzielą licznik; inny prefiks i IPv4 zapisany jako IPv6 — nie', async () => {
+    const { max } = RATE_LIMITS.createPerIp;
+    const host = (n: number) => `2001:db8:1:2:${n.toString(16)}:aaaa:bbbb:${(n * 7).toString(16)}`;
+    // Każda próba z innego adresu tego samego /64 (pula dokumentacyjna 2001:db8::/32).
+    for (let i = 0; i < max; i += 1) {
+      expect((await publicError(handleCreateBooking(ctx(host(i + 1)), {}))).status).toBe('invalid-argument');
+    }
+    expect(await counter(RATE_LIMITS.createPerIp, '2001:db8:1:2::/64')).toBe(max);
+    expect(await publicError(handleCreateBooking(ctx('2001:0DB8:0001:0002::1'), request()))).toMatchObject(TOO_MANY);
+    expect(await publicError(handleCreateBooking(ctx('[2001:db8:1:2:ffff::9]'), request()))).toMatchObject(TOO_MANY);
+
+    // Sąsiedni prefiks ma własny licznik.
+    await handleCreateBooking(ctx('2001:db8:1:3::1'), request());
+
+    // IPv4 zapisany jako IPv6 liczy się razem z tym samym adresem IPv4.
+    for (let i = 0; i < max; i += 1) {
+      await publicError(handleCreateBooking(ctx(i % 2 === 0 ? `::ffff:${ip(8)}` : ip(8)), {}));
+    }
+    expect(await counter(RATE_LIMITS.createPerIp, ip(8))).toBe(max);
+    expect(await publicError(handleCreateBooking(ctx(`::ffff:${ip(8)}`), request({ clientPhone: phone(2) })))).toMatchObject(TOO_MANY);
+    expect(await countDocs()).toMatchObject({ bookings: 1 });
+  }, 60_000);
+
+  it('granica okna: ostatnia milisekunda należy do starego okna, pierwsza następnego — do nowego', async () => {
+    const rule = RATE_LIMITS.createPerIp;
+    const windowMs = rule.windowSec * 1000;
+    // NOW leży równo na początku okna.
+    expect(NOW % windowMs).toBe(0);
+    const end = NOW + windowMs;
+    const attempt = (now: number) => publicError(handleCreateBooking(ctx(ip(1), [], now), {}));
+
+    for (let i = 0; i < rule.max; i += 1) {
+      expect((await attempt(i % 2 === 0 ? NOW : end - 1)).status).toBe('invalid-argument');
+    }
+    expect((await attempt(end - 1)).status).toBe('resource-exhausted');
+    // Równo na końcu okna zaczyna się nowe: licznik od zera.
+    expect((await attempt(end)).status).toBe('invalid-argument');
+    expect(await counter(rule, ip(1), end - 1)).toBe(rule.max + 1);
+    expect(await counter(rule, ip(1), end)).toBe(1);
+    // Licznik starego okna ma `expiresAt` po jego końcu (dla polityki TTL).
+    const old = await db()
+      .collection(RATE_LIMIT_COLLECTION)
+      .doc(rateLimitDocId(rule, ip(1), KEY, NOW))
+      .get();
+    expect(old.get('expiresAt').toMillis()).toBeGreaterThanOrEqual(end);
+
+    // To samo dla sufitu salonu (sprawdzenie bez zliczania): pełny do ostatniej ms godziny.
+    const hourly = RATE_LIMITS.createPerTenantHour;
+    const hourEnd = NOW + hourly.windowSec * 1000;
+    expect(NOW % (hourly.windowSec * 1000)).toBe(0);
+    for (let i = 0; i < hourly.max; i += 1) await recordRateLimit(db(), KEY, hourly, SALON, hourEnd - 1);
+    expect(
+      (await publicError(handleCreateBooking(ctx(ip(2), [], hourEnd - 1), request()))).details,
+    ).toEqual({ code: 'too_many_attempts', scope: 'salon' });
+    await handleCreateBooking(ctx(ip(2), [], hourEnd), request());
   }, 60_000);
 
   it('funkcje z tokenem: limit na adres; brak adresu to jeden wspólny kubełek', async () => {

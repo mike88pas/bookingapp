@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMULATOR_HMAC_KEY } from './identifiers';
-import { RATE_LIMITS, rateLimitDocId } from './rateLimit';
+import { addressBucket, RATE_LIMITS, RateLimitError, rateLimitDocId } from './rateLimit';
 
 const KEY = EMULATOR_HMAC_KEY;
 const OTHER_KEY = 'inny-klucz-testowy-o-dlugosci-ponad-32-znaki';
@@ -51,5 +51,64 @@ describe('rateLimitDocId', () => {
       expect([600, 3600]).toContain(r.windowSec);
     }
     expect(new Set(Object.values(RATE_LIMITS).map((r) => r.name)).size).toBe(5);
+  });
+});
+
+describe('addressBucket', () => {
+  it('IPv4 zostaje sobą', () => {
+    expect(addressBucket('203.0.113.7')).toBe('203.0.113.7');
+    expect(addressBucket(' 203.0.113.7 ')).toBe('203.0.113.7');
+  });
+
+  it.each([
+    ['2001:db8:1:2:3:4:5:6', '2001:db8:1:2::/64'],
+    ['2001:db8:1:2::', '2001:db8:1:2::/64'],
+    ['2001:db8:1:2:ffff:ffff:ffff:ffff', '2001:db8:1:2::/64'],
+    ['2001:0DB8:0001:0002:0000:0000:0000:0001', '2001:db8:1:2::/64'],
+    ['[2001:db8:1:2::9]', '2001:db8:1:2::/64'],
+    ['fe80::1%eth0', 'fe80:0:0:0::/64'],
+    ['2001:db8::1', '2001:db8:0:0::/64'],
+    ['2001:db8:1::2:3', '2001:db8:1:0::/64'],
+    ['::1', '0:0:0:0::/64'],
+    ['::', '0:0:0:0::/64'],
+    ['2001:db8:1:3::1', '2001:db8:1:3::/64'],
+    ['64:ff9b::203.0.113.7', '64:ff9b:0:0::/64'],
+  ])('IPv6 %s → %s', (address, bucket) => {
+    expect(addressBucket(address)).toBe(bucket);
+  });
+
+  it.each(['::ffff:203.0.113.7', '::FFFF:203.0.113.7', '::ffff:cb00:7107', '0:0:0:0:0:ffff:cb00:7107'])(
+    'IPv4 zapisany jako IPv6 (%s) liczy się jak IPv4',
+    (address) => {
+      expect(addressBucket(address)).toBe('203.0.113.7');
+    },
+  );
+
+  it('brak adresu to wspólny kubełek, a tekst niebędący adresem zostaje tekstem — bez wyjątku', () => {
+    expect(addressBucket(undefined)).toBe('unknown');
+    expect(addressBucket('')).toBe('unknown');
+    expect(addressBucket('   ')).toBe('unknown');
+    expect(addressBucket('nie-adres')).toBe('nie-adres');
+    expect(addressBucket('1:2:3')).toBe('1:2:3');
+    expect(addressBucket('gggg::1')).toBe('gggg::1');
+  });
+
+  it('dwa adresy z jednego /64 dają ten sam licznik, z sąsiedniego /64 — inny', () => {
+    const id = (address: string) => rateLimitDocId(rule, addressBucket(address), KEY, NOW);
+    expect(id('2001:db8:1:2::1')).toBe(id('2001:db8:1:2:abcd:ef01:2345:6789'));
+    expect(id('2001:db8:1:2::1')).not.toBe(id('2001:db8:1:3::1'));
+  });
+});
+
+describe('RateLimitError', () => {
+  it('niesie nazwę reguły poza `details`; `scope` tylko dla limitu salonu', () => {
+    const caller = new RateLimitError(RATE_LIMITS.createPerIp);
+    expect(caller.details).toEqual({ code: 'too_many_attempts' });
+    expect(caller.rule).toBe('create-ip');
+    const salon = new RateLimitError(RATE_LIMITS.createPerTenantHour);
+    expect(salon.details).toEqual({ code: 'too_many_attempts', scope: 'salon' });
+    expect(salon.rule).toBe('create-tenant');
+    // Tylko sufit salonu ma `scope`.
+    expect(Object.values(RATE_LIMITS).filter((r) => 'scope' in r).map((r) => r.name)).toEqual(['create-tenant']);
   });
 });

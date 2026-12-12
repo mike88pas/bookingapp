@@ -818,3 +818,145 @@ describe('współbieżność zarządzania', () => {
     ]);
   });
 });
+
+// ============================================================
+describe('zmiana terminu: przypadki brzegowe danych salonu', () => {
+  const SHARED = { serviceId: 'wspolna', variantId: 'default' };
+  const NOT_ALLOWED = { code: 'slot_unavailable', reason: 'staff_not_allowed' };
+
+  it('bieżąca osoba nie wykonuje już usługi: ta sama osoba — odmowa; „dowolna" — przeniesienie do innej', async () => {
+    const { response, access } = await booked({ ...SHARED, staffId: KINGA });
+    await db().doc(paths.service(SALON, 'wspolna')).update({ staffIds: [AGA] });
+
+    // Pole pominięte i jawnie ta sama osoba: odmowa, wizyta nienaruszona.
+    for (const extra of [{}, { staffId: KINGA }]) {
+      expect(await refused(reschedule({ ...access, date: DATE, startMin: hm(14), ...extra }))).toEqual(NOT_ALLOWED);
+    }
+    expect((await bookingsOf())[0]).toMatchObject({ staffId: KINGA, startMin: hm(10) });
+    expect((await dayOf(KINGA))!.busy.map((b) => b.ref)).toEqual([response.bookingId]);
+    // Odczyt działa i nadal pokazuje, że zmiana jest co do zasady możliwa.
+    expect(await get(access)).toMatchObject({ staffId: KINGA, canReschedule: true });
+    // Ten sam termin „bez zmiany" to nadal sukces bez zapisu.
+    expect((await run(rescheduleBookingInFirestore, { ...access, date: DATE, startMin: hm(10) })).log.changed).toBe(false);
+
+    // „Dowolna osoba" albo jawnie Aga: wizyta przechodzi do Agi.
+    const moved = await reschedule({ ...access, date: DATE, startMin: hm(14), staffId: null });
+    expect(moved).toMatchObject({ staffId: AGA, staffName: 'Aga Testowa', startMin: hm(14) });
+    expect((await dayOf(KINGA))!.busy).toEqual([]);
+    expect((await dayOf(AGA))!.busy.map((b) => b.ref)).toEqual([response.bookingId]);
+  });
+
+  it('bieżąca osoba jest nieaktywna albo usunięta: ta sama osoba — odmowa; „dowolna" — inna; odwołanie działa', async () => {
+    const first = await booked({ ...SHARED, staffId: KINGA });
+    const second = await booked({ ...SHARED, staffId: KINGA, clientPhone: phone(2), startMin: hm(12) });
+    await db().doc(paths.staff(SALON, KINGA)).update({ active: false });
+
+    expect(await refused(reschedule({ ...first.access, date: DATE, startMin: hm(14) }))).toEqual(NOT_ALLOWED);
+    expect((await bookingsOf()).map((b) => b.staffId)).toEqual([KINGA, KINGA]);
+
+    const moved = await reschedule({ ...first.access, date: DATE, startMin: hm(14), staffId: null });
+    expect(moved).toMatchObject({ staffId: AGA, startMin: hm(14) });
+    expect((await dayOf(KINGA))!.busy.map((b) => b.ref)).toEqual([second.response.bookingId]);
+
+    // Dokument osoby usunięty: to samo.
+    await db().doc(paths.staff(SALON, KINGA)).delete();
+    expect(await refused(reschedule({ ...second.access, date: DATE, startMin: hm(15) }))).toEqual(NOT_ALLOWED);
+    expect(await get(second.access)).toMatchObject({ staffId: KINGA, staffName: 'Kinga Testowa' });
+    expect((await cancel(second.access)).status).toBe('cancelled');
+    expect((await dayOf(KINGA))!.busy).toEqual([]);
+  });
+
+  it('brak dokumentu starego dnia: zmiana się udaje (w tym samym dniu i na inny dzień)', async () => {
+    const { response, access } = await booked();
+    const ref = response.bookingId;
+    await db().doc(paths.day(SALON, AGA, DATE)).delete();
+
+    // Ten sam dzień: dokument dnia powstaje od nowa z wpisem wizyty.
+    expect((await reschedule({ ...access, date: DATE, startMin: hm(14) })).startMin).toBe(hm(14));
+    expect((await dayOf(AGA))!.busy).toEqual([{ startMin: hm(14), endMin: hm(14, 45), kind: 'work', ref }]);
+
+    // Inny dzień: starego dokumentu nie ma — nie jest tworzony, nowy dzień zajęty.
+    await db().doc(paths.day(SALON, AGA, DATE)).delete();
+    expect(await reschedule({ ...access, date: '2027-01-19', startMin: hm(9) })).toMatchObject({
+      date: '2027-01-19',
+      startMin: hm(9),
+    });
+    expect(await dayOf(AGA, DATE)).toBeUndefined();
+    expect((await dayOf(AGA, '2027-01-19'))!.busy.map((b) => b.ref)).toEqual([ref]);
+
+    // Odwołanie przy braku dokumentu dnia też działa.
+    await db().doc(paths.day(SALON, AGA, '2027-01-19')).delete();
+    expect((await cancel(access)).status).toBe('cancelled');
+    expect(await dayOf(AGA, '2027-01-19')).toBeUndefined();
+  });
+
+  it('zepsuty dokument starego dnia: zmiana kończy się błędem serwera i nie zapisuje niczego', async () => {
+    const { access } = await booked();
+    const dayRef = db().doc(paths.day(SALON, AGA, DATE));
+    const good = (await dayRef.get()).data()!;
+    const [bookingBefore] = await bookingsOf();
+    const clientsBefore = await clientsOf();
+
+    for (const broken of ['zepsute', [{ startMin: hm(10), endMin: hm(9), kind: 'work', ref: 'x' }], [{ startMin: hm(10) }]]) {
+      await dayRef.update({ busy: broken });
+      // Na inny dzień (nowy dzień jest czysty, stary zepsuty), na ten sam dzień i do innej osoby.
+      for (const target of [
+        { date: '2027-01-19', startMin: hm(9) },
+        { date: DATE, startMin: hm(14) },
+        { date: '2027-01-19', startMin: hm(9), staffId: null },
+      ]) {
+        await expect(reschedule({ ...access, ...target })).rejects.toBeInstanceOf(BookingConfigError);
+      }
+    }
+    await expect(reschedule({ ...access, date: '2027-01-19', startMin: hm(9) })).rejects.toMatchObject({
+      reason: 'day_index_invalid',
+    });
+    expect((await bookingsOf())[0]).toEqual(bookingBefore);
+    expect(await clientsOf()).toEqual(clientsBefore);
+    expect(await dayOf(AGA, '2027-01-19')).toBeUndefined();
+
+    // Po naprawie indeksu (rebuildDayIndex) zmiana przechodzi.
+    await dayRef.set(good);
+    expect((await reschedule({ ...access, date: '2027-01-19', startMin: hm(9) })).date).toBe('2027-01-19');
+  });
+
+  it('salon zmienił siatkę (`slotStepMin`) po rezerwacji', async () => {
+    const { access } = await booked(); // 45 min, start 10:00
+    const limits = (step: number) => db().doc(paths.tenant(SALON)).update({ 'bookingLimits.slotStepMin': step });
+
+    // Drobniejsza siatka, w której 45 min nadal się mieści: zmiana działa, także na 10:05.
+    await limits(5);
+    expect((await reschedule({ ...access, date: DATE, startMin: hm(10, 5) })).endMin).toBe(hm(10, 50));
+
+    // Siatka, w której zapisany czas wizyty (45 min) już się nie mieści.
+    await limits(30);
+    const details = await refused(reschedule({ ...access, date: DATE, startMin: hm(14) }));
+    expect(details).toEqual({ code: 'service_not_bookable', reason: 'invalid_service' });
+    // Wizyta zostaje nienaruszona; odczyt i odwołanie działają dalej.
+    expect((await bookingsOf())[0]).toMatchObject({ startMin: hm(10, 5), endMin: hm(10, 50), status: 'confirmed' });
+    expect(await get(access)).toMatchObject({ startMin: hm(10, 5), canReschedule: true });
+    expect((await cancel(access)).status).toBe('cancelled');
+  });
+
+  it('przeniesienie na termin bliższy niż `freeCancelMin` jest dozwolone, ale potem nie da się już nic zmienić online', async () => {
+    const { access } = await booked();
+    // NOW = poniedziałek 12:00; wtorek 10:00 jest za 22 h (≥ minLeadMin, < freeCancelMin).
+    const moved = await reschedule({ ...access, date: '2027-01-12', startMin: hm(10) });
+    expect(moved).toMatchObject({
+      date: '2027-01-12',
+      canCancel: false,
+      cancelBlockedReason: 'free_cancel_deadline_passed',
+      canReschedule: false,
+      rescheduleBlockedReason: 'free_cancel_deadline_passed',
+    });
+    expect(moved.freeCancelUntilMs).toBe(zonedToInstant('2027-01-12', hm(10), TZ) - LIMITS.freeCancelMin * 60_000);
+    expect(moved.freeCancelUntilMs).toBeLessThan(NOW);
+    expect(await refused(cancel(access))).toMatchObject({
+      code: 'change_not_allowed',
+      reason: 'free_cancel_deadline_passed',
+    });
+    expect(await refused(reschedule({ ...access, date: DATE, startMin: hm(10) }))).toMatchObject({
+      code: 'change_not_allowed',
+    });
+  });
+});

@@ -21,7 +21,14 @@ import {
   rescheduleBookingInFirestore,
 } from './manageTx';
 import type { ManageDeps, ManageOutcome } from './manageTx';
-import { checkRateLimit, consumeRateLimit, RATE_LIMITS, recordRateLimit } from './rateLimit';
+import {
+  addressBucket,
+  checkRateLimit,
+  consumeRateLimit,
+  RATE_LIMITS,
+  RateLimitError,
+  recordRateLimit,
+} from './rateLimit';
 
 export type LogFn = (
   level: 'info' | 'warn' | 'error',
@@ -71,7 +78,11 @@ const MESSAGE_BY_CODE: Record<BookingErrorCode, string> = {
 function toPublicError(operation: string, error: unknown, log: LogFn): PublicError {
   if (error instanceof BookingError) {
     // `details` holds codes, field names, counts and one timestamp (errors.ts).
-    log('info', `${operation}.refused`, { details: error.details });
+    // A limit refusal also names the rule that refused (a constant, see rateLimit.ts).
+    log('info', `${operation}.refused`, {
+      details: error.details,
+      ...(error instanceof RateLimitError ? { rule: error.rule } : {}),
+    });
     return new PublicError(
       STATUS_BY_CODE[error.details.code],
       MESSAGE_BY_CODE[error.details.code],
@@ -104,9 +115,9 @@ function clock(ctx: HandlerContext): number {
   return (ctx.now ?? Date.now)();
 }
 
-/** Address bucket; callers without a visible address share one. */
+/** Address bucket (IPv6: the /64 prefix); callers without a visible address share one. */
 function ipSubject(ctx: HandlerContext): string {
-  return typeof ctx.ip === 'string' && ctx.ip !== '' ? ctx.ip : 'unknown';
+  return addressBucket(ctx.ip);
 }
 
 export async function handleCreateBooking(
@@ -125,20 +136,22 @@ export async function handleCreateBooking(
       `${input.tenantId}|${input.clientPhone}`,
       clock(ctx),
     );
-    // Hourly ceiling of new bookings per salon: checked before, counted only
-    // when a booking was really created (a retry or a refusal does not count).
-    await checkRateLimit(
-      ctx.db,
-      ctx.hmacKey,
-      RATE_LIMITS.createPerTenantHour,
-      input.tenantId,
-      clock(ctx),
-    );
     const outcome = await createBookingInFirestore(
       {
         db: ctx.db,
         hmacKey: ctx.hmacKey,
         warn: (event, fields) => ctx.log('warn', `createBooking.${event}`, fields),
+        // Hourly ceiling of new bookings per salon: checked only for a request
+        // that is not a retry (a client whose answer was lost must still get
+        // her link), counted only when a booking was really created.
+        beforeNewBooking: () =>
+          checkRateLimit(
+            ctx.db,
+            ctx.hmacKey,
+            RATE_LIMITS.createPerTenantHour,
+            input.tenantId,
+            clock(ctx),
+          ),
         ...(ctx.now ? { now: ctx.now } : {}),
       },
       data,
@@ -176,7 +189,8 @@ async function handleManage(
       ctx.db,
       ctx.hmacKey,
       RATE_LIMITS.managePerBooking,
-      `${access.tenantId}|${access.bookingId}`,
+      // Per booking AND address: a stranger's calls must not use up the owner's allowance.
+      `${access.tenantId}|${access.bookingId}|${ipSubject(ctx)}`,
       clock(ctx),
     );
     const outcome = await run(

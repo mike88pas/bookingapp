@@ -173,6 +173,10 @@ const NOUVE_WEEK: Record<DayOfWeek, MinuteRange[]> = {
 interface ServiceInput {
   id: string;
   name: string;
+  /**
+   * Pusty napis = brak opisu (gdy opis tylko powtarzałby nazwę usługi). Pole
+   * zostaje w dokumencie, bo `Model.Service.description` jest wymagane.
+   */
   description: string;
   variants: ServiceVariant[];
   bookingMode?: 'instant' | 'request';
@@ -216,24 +220,31 @@ const nouveServices: SeedService[] = [
     {
       id: 'strzyzenie-damskie',
       name: 'Strzyżenie damskie z modelowaniem',
-      description: 'Strzyżenie dopasowane do Twoich włosów, zakończone modelowaniem.',
+      description: '',
       variants: byLength([work(45)], [work(60)], [work(75)]),
     },
     {
       id: 'podciecie-grzywki',
       name: 'Podcięcie grzywki',
-      description: 'Szybkie odświeżenie grzywki między strzyżeniami.',
+      description: '',
       variants: single([work(15)]),
     },
     {
       // Do potwierdzenia, czy salon w ogóle strzyże mężczyzn (pytanie 9).
       id: 'strzyzenie-meskie',
       name: 'Strzyżenie męskie',
-      description: 'Klasyczne strzyżenie męskie.',
+      description: '',
       variants: single([work(30)]),
     },
   ]),
   ...inCategory('koloryzacje', AGA, [
+    // Konsultacja na pierwszej pozycji, jak w pozostałych kategoriach.
+    {
+      id: 'konsultacja-koloru',
+      name: 'Konsultacja koloru',
+      description: 'Rozmowa o kolorze i ocena włosów przed koloryzacją.',
+      variants: single([work(30)]),
+    },
     {
       id: 'farbowanie-odrostu',
       name: 'Farbowanie odrostu',
@@ -271,7 +282,7 @@ const nouveServices: SeedService[] = [
       // Jak koloryzacja całościowa, ostatni segment +30 min.
       id: 'koloryzacja-ze-strzyzeniem',
       name: 'Koloryzacja ze strzyżeniem',
-      description: 'Koloryzacja całościowa i strzyżenie podczas jednej wizyty.',
+      description: 'Jeden kolor na całej długości, strzyżenie i modelowanie.',
       variants: byLength(wpw(30, 45, 60), wpw(45, 45, 75), wpw(60, 45, 90)),
     },
     {
@@ -282,18 +293,12 @@ const nouveServices: SeedService[] = [
       variants: [],
       consultationServiceId: 'konsultacja-koloru',
     },
-    {
-      id: 'konsultacja-koloru',
-      name: 'Konsultacja koloru',
-      description: 'Rozmowa o kolorze i ocena włosów przed koloryzacją.',
-      variants: single([work(30)]),
-    },
   ]),
   ...inCategory('pielegnacja', AGA, [
     {
       id: 'zabieg-regenerujacy',
       name: 'Zabieg regenerujący z modelowaniem',
-      description: 'Pielęgnacja dobrana do potrzeb włosów, zakończona modelowaniem.',
+      description: '',
       variants: byLength([work(60)], [work(75)], [work(90)]),
     },
   ]),
@@ -301,7 +306,7 @@ const nouveServices: SeedService[] = [
     {
       id: 'rytual-hair-spa',
       name: 'Rytuał Hair Spa',
-      description: 'Rytuał pielęgnacyjny dla włosów i skóry głowy.',
+      description: '',
       variants: byLength([work(75)], [work(90)], [work(90)]),
     },
   ]),
@@ -315,7 +320,7 @@ const nouveServices: SeedService[] = [
     {
       id: 'przedluzanie-zakladanie',
       name: 'Przedłużanie — zakładanie',
-      description: 'Zakładanie pasm po wcześniejszej konsultacji.',
+      description: 'Metodę, długość i liczbę pasm dobieramy na konsultacji.',
       bookingMode: 'request',
       variants: [],
       consultationServiceId: 'konsultacja-przedluzanie',
@@ -323,7 +328,7 @@ const nouveServices: SeedService[] = [
     {
       id: 'przedluzanie-podciagniecie',
       name: 'Przedłużanie — podciągnięcie / zdjęcie',
-      description: 'Podciągnięcie lub zdjęcie przedłużanych pasm.',
+      description: '',
       bookingMode: 'request',
       // Celowo BEZ `consultationServiceId`: to obsługa pasm już założonych,
       // a „Konsultacja przed przedłużaniem" dotyczy doboru nowych. Czy salon
@@ -339,7 +344,7 @@ const nouveServices: SeedService[] = [
       description: 'Dobór palety kolorów, które podkreślają Twoją urodę.',
       variants: single([work(90)]),
       bufferAfterMin: 15,
-      preVisitNote: 'Na analizę kolorystyczną przyjdź bez makijażu.',
+      preVisitNote: 'Przyjdź bez makijażu.',
     },
     {
       id: 'analiza-sylwetki',
@@ -375,7 +380,7 @@ const nouveServices: SeedService[] = [
     {
       id: 'metamorfoza-wizerunkowa',
       name: 'Metamorfoza wizerunkowa',
-      description: 'Kompleksowa zmiana wizerunku.',
+      description: '',
       bookingMode: 'request',
       variants: [],
       consultationServiceId: 'konsultacja-metamorfoza',

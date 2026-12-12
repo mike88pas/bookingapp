@@ -175,7 +175,7 @@ export type CreateBookingErrorCode = (typeof CREATE_BOOKING_ERROR_CODES)[number]
  * | `service_not_bookable` | `failed-precondition` | usługi nie da się zarezerwować online; `reason`: `service_not_bookable` (brak usługi, nieaktywna, „na zapytanie"), `unknown_variant`, `invalid_service` | powrót do katalogu |
  * | `phone_limit_reached` | `failed-precondition` | limit aktywnych wizyt na numer | komunikat z liczbą |
  * | `online_booking_blocked` | `permission-denied` | numer ma wyłączoną rezerwację online; powodu nie podajemy | komunikat „zadzwoń do salonu" |
- * | `too_many_attempts` | `resource-exhausted` | limit zapytań: na adres, na numer telefonu albo godzinny limit rezerwacji online salonu | „Spróbuj ponownie za kilka minut." |
+ * | `too_many_attempts` | `resource-exhausted` | limit zapytań: na adres albo na numer telefonu (bez `scope`) lub godzinny limit rezerwacji online salonu (`scope: 'salon'`) | bez `scope`: „Spróbuj ponownie za kilka minut."; `scope: 'salon'`: „zadzwoń do salonu" |
  * | `salon_unavailable` | `not-found` | brak salonu albo salon nieaktywny | komunikat ogólny |
  * | `try_again` | `aborted` | serwer nie rozstrzygnął rezerwacji przez tłok na tym samym dniu; nic nie zostało zapisane | ponowić z TYM SAMYM kluczem idempotencji |
  *
@@ -196,6 +196,15 @@ export type CreateBookingErrorDetails<EngineCode extends string = string> =
       limit: number;
     }
   | { code: 'online_booking_blocked' }
-  | { code: 'too_many_attempts' }
+  | {
+      code: 'too_many_attempts';
+      /**
+       * Obecne (`'salon'`) tylko wtedy, gdy wyczerpany jest godzinny limit
+       * rezerwacji online CAŁEGO SALONU — czekanie kilku minut nie pomoże,
+       * formularz pokazuje „zadzwoń do salonu". Brak pola: limit dotyczy
+       * tej osoby (adres albo numer telefonu) — „spróbuj za kilka minut".
+       */
+      scope?: 'salon';
+    }
   | { code: 'salon_unavailable' }
   | { code: 'try_again' };

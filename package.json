@@ -19,6 +19,7 @@
     "test:functions": "firebase emulators:exec --config firebase.test.json --only firestore --project demo-bookingapp-functions \"node scripts/run-vitest.mjs run --project functions-emulator\"",
     "functions:install": "npm --prefix functions ci",
     "functions:build": "npm --prefix functions run build",
+    "functions:build:cloud": "node functions/build.mjs --cloud",
     "types:build": "npm run build --workspace=@bookingapp/shared-types",
     "emulators": "npm run functions:build && firebase emulators:start",
     "seed:emulator": "node --import ./scripts/seed/register-ts-resolver.mjs scripts/seed/seed-emulator.ts",

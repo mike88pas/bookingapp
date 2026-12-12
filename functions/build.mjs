@@ -42,22 +42,44 @@ rmSync(resolve(dir, 'lib'), { recursive: true, force: true });
  * Are the booking functions (createBooking, getBooking, cancelBooking,
  * rescheduleBooking) exported in the CLOUD?
  *
- * Decided at BUILD time by the environment variable
- * BOOKING_FUNCTIONS_IN_CLOUD (exactly "true" switches it on; anything else,
- * or no variable, is off). The value is baked into lib/main.js, so the deploy
- * discovery and the cloud runtime always agree.
+ * Decided at BUILD time, by either of:
+ *   - the environment variable BOOKING_FUNCTIONS_IN_CLOUD (exactly "true"
+ *     switches it on; anything else, or no variable, is off);
+ *   - the argument `--cloud` (`node build.mjs --cloud`, from the repo root:
+ *     `npm run functions:build:cloud`) - needs no shell syntax, so it works
+ *     the same in PowerShell, cmd and bash.
+ * The value is baked into lib/main.js, so the deploy discovery and the cloud
+ * runtime always agree.
  *
  * Off (default): the booking functions exist only in the Functions emulator
  * (which sets FUNCTIONS_EMULATOR=true). A deploy sees `ping` alone, needs no
  * secret and does not touch Secret Manager.
  *
  * On: ONLY after Michal agrees to enable the Secret Manager API (task 8 of
- * Sprint 2). Create the secret first, then deploy with the variable set in
- * the shell that runs the deploy (predeploy runs this script):
+ * Sprint 2). Create the secret first:
  *   firebase functions:secrets:set BOOKING_HMAC_KEY --project bookingapp-dev
- *   BOOKING_FUNCTIONS_IN_CLOUD=true firebase deploy --only functions --project bookingapp-dev
+ *
+ * HOW TO DEPLOY WITH THE BOOKING FUNCTIONS. `firebase deploy` (also
+ * `npm run deploy:dev`) runs the predeploy hook from firebase.json, which
+ * REBUILDS lib/ with `npm run build` = `node build.mjs` WITHOUT `--cloud`.
+ * A lib/ built earlier with `npm run functions:build:cloud` is therefore
+ * thrown away by the deploy; that script is for checking locally what a cloud
+ * build exports. For the deploy itself the VARIABLE must be set in the
+ * process that runs it - the predeploy build inherits it:
+ *   PowerShell:  $env:BOOKING_FUNCTIONS_IN_CLOUD = 'true'; npm run deploy:dev
+ *   bash:        BOOKING_FUNCTIONS_IN_CLOUD=true npm run deploy:dev
+ *
+ * FROM THE FIRST SUCH DEPLOY ON, EVERY DEPLOY NEEDS THE VARIABLE. A deploy
+ * built without it exports `ping` alone, and the Firebase CLI then treats
+ * createBooking, getBooking, cancelBooking and rescheduleBooking as removed
+ * from the source: interactively it asks whether to DELETE them (answer N),
+ * non-interactively it stops with an error - unless `--force` is given, which
+ * deletes them without asking. Never use `--force` on this project. This
+ * build prints which of the two variants it produced as its last line; read
+ * it in the deploy output before confirming anything.
  */
-const BOOKING_FUNCTIONS_IN_CLOUD = process.env.BOOKING_FUNCTIONS_IN_CLOUD === 'true';
+const BOOKING_FUNCTIONS_IN_CLOUD =
+  process.env.BOOKING_FUNCTIONS_IN_CLOUD === 'true' || process.argv.slice(2).includes('--cloud');
 
 const result = await build({
   absWorkingDir: dir,
@@ -124,5 +146,6 @@ console.log(
 console.log(
   BOOKING_FUNCTIONS_IN_CLOUD
     ? 'Booking functions: exported everywhere (the cloud deploy needs the BOOKING_HMAC_KEY secret).'
-    : 'Booking functions: emulator only. A cloud deploy exports the functions of lib/index.js alone.'
+    : 'Booking functions: emulator only. A cloud deploy of THIS build exports the functions of lib/index.js alone ' +
+        'and would offer to delete deployed booking functions - see BOOKING_FUNCTIONS_IN_CLOUD in functions/build.mjs.'
 );

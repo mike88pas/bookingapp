@@ -63,6 +63,13 @@ export interface CreateBookingDeps {
    * of 5 is tight for a burst on one day document).
    */
   maxAttempts?: number;
+  /**
+   * Called inside the transaction once it is known that the request is NOT a
+   * retry of an existing booking, before anything else is decided. Throwing
+   * refuses the request. Used for the salon's hourly ceiling: a retry must
+   * still get the link to the visit that exists (finding W-B).
+   */
+  beforeNewBooking?: () => Promise<void>;
 }
 
 /** What happened - ids and codes only, safe to log. */
@@ -344,6 +351,8 @@ export async function createBookingInFirestore(
             },
           };
         }
+
+        await deps.beforeNewBooking?.();
 
         // A service id from another salon simply does not exist under this one.
         if (!serviceSnap.exists || !serviceDoc) throw refusalToError('service_not_bookable');
