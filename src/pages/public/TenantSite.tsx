@@ -4,12 +4,17 @@ import { useTenant } from '@/hooks/useTenant';
 import { useDocumentTheme } from '@/hooks/useDocumentTheme';
 import { useSiteLinks } from '@/hooks/useSiteLinks';
 import { SERVICE_SEGMENT } from '@/lib/bookingFlow';
+import { DATA_INFO_SEGMENT } from '@/lib/consent';
+import { VISIT_SEGMENT } from '@/lib/visitLink';
 import { DEFAULT_THEME, resolveThemeId } from '@/themes/registry';
 import { ThemedTenantPage } from '@/themes/ThemedTenantPage';
 import { LoadingSpinner } from '@/components/guards/LoadingSpinner';
 import { primaryButton, secondaryButton } from '@/components/ui/styles';
 import { DefaultTenantPage } from './DefaultTenantPage';
 import { ServiceEntry, ServiceStep } from './flow/ServiceRoutes';
+import { DataInfoPage } from './DataInfoPage';
+import { RESCHEDULE_SEGMENT, VisitPage } from './visit/VisitPage';
+import { VisitReschedulePage } from './visit/VisitReschedulePage';
 
 /**
  * Trasy salonu — wszystkie WZGLĘDNE wobec miejsca zamontowania, więc ten sam
@@ -22,7 +27,12 @@ import { ServiceEntry, ServiceStep } from './flow/ServiceRoutes';
  *   usluga/:serviceId/osoba      krok osoby          ?wariant=
  *   usluga/:serviceId/termin     krok terminu        ?wariant=&osoba=
  *   usluga/:serviceId/dane       krok danych         ?wariant=&osoba=&data=&godzina=
- *                                (na razie samo podsumowanie wyboru, bez formularza)
+ *                                (formularz; rezerwację zapisuje `createBooking`)
+ *   wizyta/:bookingId            ekran wizyty: po rezerwacji i z linku   #t=<token>
+ *   wizyta/:bookingId/termin     zmiana terminu wizyty  ?data=&godzina=  #t=<token>
+ *   informacja-o-danych          informacja o przetwarzaniu danych (zaślepka)
+ *
+ * Token zarządzania wizytą stoi wyłącznie we fragmencie adresu (po `#`).
  *
  * Każdy inny adres (stare linki do voucherów i powrotu z płatności — kod
  * uśpiony, zasada twarda 8) prowadzi na stronę salonu.
@@ -83,6 +93,12 @@ function TenantRoutes() {
       />
       <Route path={`${SERVICE_SEGMENT}/:serviceId`} element={<ServiceEntry />} />
       <Route path={`${SERVICE_SEGMENT}/:serviceId/:step`} element={<ServiceStep />} />
+      <Route path={`${VISIT_SEGMENT}/:bookingId`} element={<VisitPage />} />
+      <Route
+        path={`${VISIT_SEGMENT}/:bookingId/${RESCHEDULE_SEGMENT}`}
+        element={<VisitReschedulePage />}
+      />
+      <Route path={DATA_INFO_SEGMENT} element={<DataInfoPage />} />
       <Route path="*" element={<Navigate to={links.home} replace />} />
     </Routes>
   );

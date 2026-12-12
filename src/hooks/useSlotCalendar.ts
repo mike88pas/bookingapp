@@ -66,6 +66,10 @@ interface SlotCalendarInput {
   variant: Model.ServiceVariant | null;
   /** Jedna osoba = wybrana; kilka = „dowolna osoba". */
   people: Model.Staff[];
+  /** Zmiana terminu: id wizyty, której własna zajętość nie blokuje godzin. */
+  ignoreRef?: string;
+  /** Zmiana terminu: obecny termin wizyty — nie jest proponowany. */
+  hiddenSlot?: { date: Model.DateString; startMin: number };
 }
 
 /**
@@ -83,6 +87,8 @@ export function useSlotCalendar({
   service,
   variant,
   people,
+  ignoreRef,
+  hiddenSlot,
 }: SlotCalendarInput): SlotCalendar {
   const [now, setNow] = useState(() => Date.now());
   const [store, setStore] = useState<Store>(() => emptyStore(0));
@@ -170,6 +176,8 @@ export function useSlotCalendar({
     setStore((prev) => emptyStore(prev.attempt + 1));
   }, []);
 
+  const hiddenDate = hiddenSlot?.date;
+  const hiddenStartMin = hiddenSlot?.startMin;
   const context = useMemo<CalendarContext | null>(() => {
     if (!bookable || variant === null || !Array.isArray(store.staff)) return null;
     return {
@@ -178,8 +186,23 @@ export function useSlotCalendar({
       segments: variant.segments,
       bufferAfterMin: service.bufferAfterMin ?? 0,
       staff: store.staff,
+      ignoreRef,
+      hiddenSlot:
+        hiddenDate !== undefined && hiddenStartMin !== undefined
+          ? { date: hiddenDate, startMin: hiddenStartMin }
+          : undefined,
     };
-  }, [bookable, variant, store.staff, timezone, limits, service.bufferAfterMin]);
+  }, [
+    bookable,
+    variant,
+    store.staff,
+    timezone,
+    limits,
+    service.bufferAfterMin,
+    ignoreRef,
+    hiddenDate,
+    hiddenStartMin,
+  ]);
 
   // Stany dni wszystkich wczytanych tygodni. `null` = silnik odrzucił dane.
   const computed = useMemo(() => {

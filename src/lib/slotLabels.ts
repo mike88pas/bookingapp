@@ -157,6 +157,11 @@ export function dayLabel(day: Pick<DayState, 'date' | 'status' | 'isToday'>): st
     : `${name} — ${DAY_UNAVAILABLE_REASON[day.status]}`;
 }
 
+/** „we wtorek 15 grudnia" — do pytań i ogłoszeń. */
+export function formatDateOn(date: Model.DateString): string {
+  return `${WEEKDAY_ON[dayOfWeek(date)]} ${formatDayMonth(date)}`;
+}
+
 /** „1 wolna godzina", „3 wolne godziny", „8 wolnych godzin", „22 wolne godziny". */
 export function freeHoursCount(count: number): string {
   const lastTwo = count % 100;
@@ -170,5 +175,5 @@ export function freeHoursCount(count: number): string {
 
 /** Ogłoszenie po zmianie dnia: „8 wolnych godzin we wtorek 15 grudnia". */
 export function freeHoursAnnouncement(count: number, date: Model.DateString): string {
-  return `${freeHoursCount(count)} ${WEEKDAY_ON[dayOfWeek(date)]} ${formatDayMonth(date)}`;
+  return `${freeHoursCount(count)} ${formatDateOn(date)}`;
 }

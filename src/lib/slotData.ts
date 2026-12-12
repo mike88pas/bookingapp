@@ -4,7 +4,7 @@
 import type { Firestore } from 'firebase/firestore';
 import type { Model } from '@bookingapp/shared-types';
 import type { CalendarStaff, WeekBusy } from './slotCalendar';
-import { weekEndOf } from './slotCalendar';
+import { readDayBusy, weekEndOf } from './slotCalendar';
 import { fetchDayIndexes, fetchExceptions, fetchWeeklyAvailability } from './tenantData';
 
 /** Najwyżej tyle odczytów Firestore naraz w kroku terminu. */
@@ -81,7 +81,8 @@ export async function fetchWeekBusy(
   staffIds.forEach((sid, index) => {
     busy[sid] = {};
     for (const [date, day] of perStaff[index]) {
-      busy[sid][date] = Array.isArray(day.busy) ? day.busy : [];
+      // Zepsuty dokument dnia = dzień niedostępny, nigdy „brak zajętości".
+      busy[sid][date] = readDayBusy((day as { busy?: unknown }).busy);
     }
   });
   return busy;

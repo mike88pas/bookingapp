@@ -5,7 +5,6 @@ import { useRouteScreen } from '@/hooks/useRouteScreen';
 import { useGoBack } from '@/hooks/useGoBack';
 import type { FlowStepId } from '@/lib/bookingFlow';
 import { StepIndicator } from './StepIndicator';
-import { BottomBar } from './BottomBar';
 
 interface StepLayoutProps {
   /** Nagłówek ekranu (h1) — dostaje fokus po zmianie trasy. */
@@ -18,11 +17,6 @@ interface StepLayoutProps {
   indicator?: { steps: FlowStepId[]; current: FlowStepId };
   /** Mały tekst nad nagłówkiem, np. nazwa usługi. */
   context?: ReactNode;
-  /**
-   * Zawartość przyklejonego dolnego paska (tylko krok terminu, po wyborze
-   * godziny). Treść ekranu dostaje dolny odstęp równy wysokości paska.
-   */
-  bottomBar?: { label: string; content: ReactNode };
   children: ReactNode;
 }
 
@@ -36,7 +30,6 @@ export function StepLayout({
   backTo,
   indicator,
   context,
-  bottomBar,
   children,
 }: StepLayoutProps) {
   const { tenant } = useTenant();
@@ -83,7 +76,6 @@ export function StepLayout({
 
         <main className="mt-5">{children}</main>
       </div>
-      {bottomBar && <BottomBar label={bottomBar.label}>{bottomBar.content}</BottomBar>}
     </div>
   );
 }

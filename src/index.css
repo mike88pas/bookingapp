@@ -112,6 +112,15 @@
   letter-spacing: var(--tracking-display);
 }
 
+/* Data słowna („wtorek, 15 grudnia"): krój treści, cyfry tabelaryczne. */
+@utility type-date {
+  font-family: var(--font-sans);
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 @utility type-item-title {
   font-family: var(--font-sans);
   font-size: 1rem;

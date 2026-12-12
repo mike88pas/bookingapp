@@ -82,7 +82,7 @@ export function DayStrip({
               <label
                 htmlFor={id}
                 data-status={day.status}
-                className={`flex min-h-16 flex-col items-center rounded-control border px-0.5 pt-1.5 pb-1 transition-colors duration-fast ease-standard peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus ${
+                className={`flex min-h-16 flex-col items-center rounded-control border px-0.5 pt-1.5 pb-1 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus ${
                   selected
                     ? 'border-action bg-action text-on-action'
                     : selectable

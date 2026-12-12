@@ -15,6 +15,7 @@ import {
   listDaySlots,
   listDaySlotsAnyStaff,
   validateAvailabilityException,
+  validateBusy,
   validateService,
   validateWeeklyAvailability,
   workWindowsForDate,
@@ -51,10 +52,38 @@ export interface CalendarContext {
   bufferAfterMin: number;
   /** Jedna osoba = wybrana osoba; kilka = „dowolna osoba". */
   staff: CalendarStaff[];
+  /**
+   * Zmiana terminu: id przenoszonej wizyty. Jej własne wpisy w dokumencie dnia
+   * (`BusyInterval.ref`) nie blokują godzin — inaczej nie dałoby się przesunąć
+   * wizyty np. o pół godziny.
+   */
+  ignoreRef?: string;
+  /** Zmiana terminu: obecny termin wizyty — nie jest proponowany. */
+  hiddenSlot?: { date: Model.DateString; startMin: number };
 }
 
-/** Zajętość jednej osoby: data → wpisy `DayIndex.busy`. Brak daty = pusto. */
-export type StaffBusy = Record<Model.DateString, BusyLike[]>;
+/**
+ * Zajętość jednej osoby: data → wpisy `DayIndex.busy`. Brak daty = pusto.
+ * `'invalid'` = dokument dnia jest zepsuty: nie wiemy, co jest zajęte, więc
+ * osoba nie ma tego dnia żadnych terminów (nigdy „brak zajętości").
+ */
+export type StaffBusy = Record<Model.DateString, BusyLike[] | 'invalid'>;
+
+/**
+ * `DayIndex.busy` odczytane z bazy albo `'invalid'`, gdy nie przechodzi
+ * `validateBusy` z silnika (to samo sprawdzenie robi serwer): tablica wpisów
+ * z całkowitymi minutami `0 ≤ startMin < endMin ≤ 1440`, znanym `kind`
+ * i niepustym `ref`.
+ */
+export function readDayBusy(value: unknown): BusyLike[] | 'invalid' {
+  if (hasErrors(validateBusy(value))) return 'invalid';
+  return (value as Model.BusyInterval[]).map(({ startMin, endMin, kind, ref }) => ({
+    startMin,
+    endMin,
+    kind,
+    ref,
+  }));
+}
 
 /** Zajętość tygodnia: `staffId` → daty. Brak osoby = pusto. */
 export type WeekBusy = Record<string, StaffBusy>;
@@ -137,15 +166,31 @@ function engineSlots(
 ): number[] {
   const day = { date, timezone: context.timezone, now, limits: context.limits };
   const visit = { segments: context.segments, bufferAfterMin: context.bufferAfterMin };
-  const people = context.staff.map((person) => ({
-    staffId: person.staffId,
-    order: person.order,
-    weekly: person.weekly,
-    exceptions: person.exceptions,
-    busy: busy[person.staffId]?.[date] ?? [],
-  }));
-  if (people.length === 1) return listDaySlots({ ...day, ...visit, ...people[0] });
-  return listDaySlotsAnyStaff({ ...day, ...visit, staff: people }).map((slot) => slot.startMin);
+  const people = context.staff.flatMap((person) => {
+    const dayBusy = busy[person.staffId]?.[date] ?? [];
+    // Zepsuty dokument dnia: ta osoba nie ma tego dnia terminów.
+    if (dayBusy === 'invalid') return [];
+    return [
+      {
+        staffId: person.staffId,
+        order: person.order,
+        weekly: person.weekly,
+        exceptions: person.exceptions,
+        busy: dayBusy.filter(
+          (entry) => context.ignoreRef === undefined || entry.ref !== context.ignoreRef
+        ),
+      },
+    ];
+  });
+  if (people.length === 0) return [];
+  const slots =
+    people.length === 1
+      ? listDaySlots({ ...day, ...visit, ...people[0] })
+      : listDaySlotsAnyStaff({ ...day, ...visit, staff: people }).map((slot) => slot.startMin);
+  const hidden = context.hiddenSlot;
+  return hidden && hidden.date === date
+    ? slots.filter((startMin) => startMin !== hidden.startMin)
+    : slots;
 }
 
 /**

@@ -2,6 +2,7 @@
 // wybór zapisany w adresie i pierwszy brakujący krok. Czyste funkcje, bez Reacta,
 // routera i Firebase. To NIE jest silnik terminów — dostępności dnia i godziny
 // tu nie sprawdzamy (zrobi to `packages/booking-core`), tylko ich zapis w adresie.
+import { isValidDate } from '@bookingapp/booking-core';
 import type { Model } from '@bookingapp/shared-types';
 import { isBookableOnline, variantDurationMin } from './services';
 
@@ -161,16 +162,7 @@ export function buildFlowSearch(choice: RawFlowChoice): string {
 
 /** `YYYY-MM-DD` będące prawdziwą datą kalendarzową (bez 2026-02-30). */
 export function parseDateParam(value: string | null): Model.DateString | null {
-  if (!value) return null;
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return null;
-  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const date = new Date(Date.UTC(year, month - 1, day));
-  const real =
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day;
-  return real ? value : null;
+  return value && isValidDate(value) ? value : null;
 }
 
 /** `HH:MM` (24 h) jako minuta od północy. Siatkę terminów sprawdza silnik, nie my. */

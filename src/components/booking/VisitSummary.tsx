@@ -1,0 +1,78 @@
+import type { ReactNode } from 'react';
+import type { Model } from '@bookingapp/shared-types';
+import { PRICE_FROM_NOTE, isFromPrice, variantPriceLabel } from '@/lib/services';
+import { formatDateFull, formatTimeRange } from '@/lib/slotLabels';
+
+/** Twarda spacja przed „·": separator nie zostaje sam na końcu linii. */
+const SEPARATOR = ' · ';
+
+interface VisitSummaryProps {
+  date: Model.DateString;
+  startMin: number;
+  /** Koniec wizyty dla klientki (bez buforu salonu). */
+  endMin: number;
+  serviceName: string;
+  /** Pomijany, gdy usługa ma jeden wariant. */
+  variantLabel?: string | null;
+  /** Imię osoby albo „dowolna osoba". */
+  staffName: string;
+  price: Pick<Model.ServiceVariant, 'priceGr' | 'priceType'>;
+  /** `Tenant.paymentMode === 'none'`. */
+  payInSalon: boolean;
+  /** Działanie po prawej stronie godzin, np. „Zmień termin". */
+  action?: ReactNode;
+  /** Godziny 2 rem (ekran wizyty) zamiast 1,625 rem (formularz). */
+  large?: boolean;
+  /** Wizyta odwołana albo miniona: termin w kolorze `muted`, bez przekreślenia. */
+  muted?: boolean;
+}
+
+/**
+ * Zwarte szczegóły wizyty — to samo w formularzu danych i na ekranie wizyty:
+ * dzień z datą, zakres godzin (największy element) z działaniem po prawej,
+ * „Usługa · wariant" i „Osoba · cena · płatność w salonie".
+ * Godziny to minuty w strefie salonu, nigdy `Date` przeglądarki.
+ */
+export function VisitSummary({
+  date,
+  startMin,
+  endMin,
+  serviceName,
+  variantLabel,
+  staffName,
+  price,
+  payInSalon,
+  action,
+  large = false,
+  muted = false,
+}: VisitSummaryProps) {
+  const tone = muted ? 'text-muted' : 'text-ink';
+  const priced = price.priceGr !== null && price.priceGr !== undefined;
+  const details = [
+    staffName,
+    variantPriceLabel(price),
+    // Przy cenie ustalanej w salonie drugi raz „w salonie" niczego nie dodaje.
+    payInSalon && priced ? 'płatność w salonie' : null,
+  ].filter((part): part is string => part !== null);
+
+  return (
+    <div data-testid="visit-summary">
+      <p className={`type-date ${tone}`}>{formatDateFull(date)}</p>
+      <div className="flex min-h-touch items-center justify-between gap-3">
+        <p
+          className={`type-numeric leading-tight font-semibold ${
+            large ? 'text-[2rem]' : 'text-[1.625rem]'
+          } ${tone}`}
+        >
+          {formatTimeRange(startMin, endMin - startMin)}
+        </p>
+        {action}
+      </div>
+      <p className="mt-1 type-body text-ink">
+        {variantLabel ? `${serviceName}${SEPARATOR}${variantLabel}` : serviceName}
+      </p>
+      <p className="type-body type-numeric text-muted">{details.join(SEPARATOR)}</p>
+      {isFromPrice(price) && <p className="mt-1 type-support text-muted">{PRICE_FROM_NOTE}</p>}
+    </div>
+  );
+}

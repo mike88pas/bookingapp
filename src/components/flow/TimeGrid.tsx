@@ -52,7 +52,7 @@ export function TimeGrid({ groups, selectedStartMin, onSelect }: TimeGridProps) 
                       />
                       <label
                         htmlFor={id}
-                        className={`flex min-h-action cursor-pointer items-center justify-center gap-1 rounded-control border type-body type-numeric transition-colors duration-fast ease-standard peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus ${
+                        className={`flex min-h-action cursor-pointer items-center justify-center gap-1 rounded-control border type-body type-numeric peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus ${
                           selected
                             ? 'border-action bg-action font-semibold text-on-action'
                             : 'border-line-strong bg-surface text-ink hover:bg-soft'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookingWindow, listDaySlots } from '@bookingapp/booking-core';
+import { bookingWindow, listDaySlots, type BusyLike } from '@bookingapp/booking-core';
 import type { Model } from '@bookingapp/shared-types';
 import {
   dayPartOf,
@@ -9,6 +9,7 @@ import {
   isServiceBookable,
   nearestFreeSlot,
   pendingWeek,
+  readDayBusy,
   timezonesDiffer,
   weekDates,
   weekEndOf,
@@ -259,7 +260,7 @@ describe('dayState — godziny z silnika', () => {
       limits: LIMITS,
       weekly: { days: WEEKDAYS_9_18 },
       exceptions: [],
-      busy: MONDAY_BUSY.aga['2026-12-14'],
+      busy: MONDAY_BUSY.aga['2026-12-14'] as BusyLike[],
       segments: ctx.segments,
       bufferAfterMin: 0,
     });
@@ -443,5 +444,103 @@ describe('timezonesDiffer', () => {
     expect(timezonesDiffer(null, WARSAW, NOW, 60)).toBe(true);
     expect(timezonesDiffer('', WARSAW, NOW, 60)).toBe(true);
     expect(timezonesDiffer('Nie/Istnieje', WARSAW, NOW, 60)).toBe(true);
+  });
+});
+
+describe('zmiana terminu wizyty', () => {
+  const busy: WeekBusy = {
+    aga: {
+      '2026-12-14': [
+        { startMin: h(10), endMin: h(11), kind: 'work', ref: 'wizyta-1' },
+        { startMin: h(12), endMin: h(13), kind: 'work', ref: 'wizyta-2' },
+      ],
+    },
+  };
+
+  it('własna zajętość przenoszonej wizyty nie blokuje godzin, cudza blokuje', () => {
+    const plain = dayState(context(), '2026-12-14', NOW, busy).slots;
+    expect(plain).not.toContain(h(10, 30));
+    const moving = dayState(context({ ignoreRef: 'wizyta-1' }), '2026-12-14', NOW, busy).slots;
+    expect(moving).toContain(h(10));
+    expect(moving).toContain(h(10, 30));
+    expect(moving).toContain(h(11));
+    expect(moving).not.toContain(h(11, 15)); // koliduje z wizytą-2
+    expect(moving).not.toContain(h(12));
+  });
+
+  it('obecny termin wizyty nie jest proponowany, ale tylko w swoim dniu', () => {
+    const ctx = context({
+      ignoreRef: 'wizyta-1',
+      hiddenSlot: { date: '2026-12-14', startMin: h(10) },
+    });
+    expect(dayState(ctx, '2026-12-14', NOW, busy).slots).not.toContain(h(10));
+    expect(dayState(ctx, '2026-12-14', NOW, busy).slots).toContain(h(10, 15));
+    expect(dayState(ctx, '2026-12-15', NOW, busy).slots).toContain(h(10));
+  });
+});
+
+describe('zepsuty dokument dnia', () => {
+  it('readDayBusy: poprawne wpisy przechodzą, cokolwiek innego to „invalid"', () => {
+    expect(readDayBusy([])).toEqual([]);
+    expect(readDayBusy([{ startMin: 540, endMin: 600, kind: 'work', ref: 'b1' }])).toEqual([
+      { startMin: 540, endMin: 600, kind: 'work', ref: 'b1' },
+    ]);
+    // Nakładające się wpisy są dozwolone (wpis z panelu na cudzym „processing").
+    expect(
+      readDayBusy([
+        { startMin: 540, endMin: 600, kind: 'processing', ref: 'b1' },
+        { startMin: 550, endMin: 590, kind: 'block', ref: 'blk' },
+      ])
+    ).toHaveLength(2);
+    for (const broken of [
+      undefined,
+      null,
+      'zajęte',
+      {},
+      [null],
+      ['9:00'],
+      [{ startMin: 540, kind: 'work', ref: 'b1' }],
+      [{ startMin: '540', endMin: 600, kind: 'work', ref: 'b1' }],
+      [{ startMin: 600, endMin: 540, kind: 'work', ref: 'b1' }],
+      [{ startMin: 540, endMin: 540, kind: 'work', ref: 'b1' }],
+      [{ startMin: -15, endMin: 60, kind: 'work', ref: 'b1' }],
+      [{ startMin: 540, endMin: 1500, kind: 'work', ref: 'b1' }],
+      [{ startMin: 540.5, endMin: 600, kind: 'work', ref: 'b1' }],
+      [{ startMin: 540, endMin: 600, kind: 'przerwa', ref: 'b1' }],
+      [{ startMin: 540, endMin: 600, ref: 'b1' }],
+      [{ startMin: 540, endMin: 600, kind: 'work' }],
+      [{ startMin: 540, endMin: 600, kind: 'work', ref: '' }],
+      [
+        { startMin: 540, endMin: 600, kind: 'work', ref: 'b1' },
+        { startMin: 700, endMin: 650, kind: 'work', ref: 'b2' },
+      ],
+    ]) {
+      expect(readDayBusy(broken)).toBe('invalid');
+    }
+  });
+
+  it('zepsuty dzień jest niedostępny, a nie „bez zajętości"', () => {
+    const busy: WeekBusy = { aga: { '2026-12-14': 'invalid' } };
+    const state = dayState(context(), '2026-12-14', NOW, busy);
+    expect(state.status).toBe('full');
+    expect(state.slots).toEqual([]);
+    // Sąsiedni dzień bez dokumentu dnia działa dalej.
+    expect(dayState(context(), '2026-12-15', NOW, busy).status).toBe('available');
+  });
+
+  it('dowolna osoba: osoba z zepsutym dniem odpada, pozostałe zostają', () => {
+    const ctx = context({
+      staff: [person({ staffId: 'kinga', order: 1 }), person({ staffId: 'aga', order: 2 })],
+    });
+    const busy: WeekBusy = {
+      kinga: { '2026-12-14': 'invalid' },
+      aga: { '2026-12-14': [{ startMin: h(9), endMin: h(17), kind: 'work', ref: 'a' }] },
+    };
+    expect(dayState(ctx, '2026-12-14', NOW, busy).slots).toEqual([h(17)]);
+    const bothBroken: WeekBusy = {
+      kinga: { '2026-12-14': 'invalid' },
+      aga: { '2026-12-14': 'invalid' },
+    };
+    expect(dayState(ctx, '2026-12-14', NOW, bothBroken).status).toBe('full');
   });
 });
