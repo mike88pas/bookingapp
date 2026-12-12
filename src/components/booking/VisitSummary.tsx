@@ -21,7 +21,10 @@ interface VisitSummaryProps {
   payInSalon: boolean;
   /** Działanie po prawej stronie godzin, np. „Zmień termin". */
   action?: ReactNode;
-  /** Godziny 2 rem (ekran wizyty) zamiast 1,625 rem (formularz). */
+  /**
+   * Godziny 2 rem (ekran wizyty) zamiast 1,625 rem (formularz). Zakres się nie
+   * łamie, więc przy bardzo dużym tekście rozmiar ogranicza szerokość ekranu.
+   */
   large?: boolean;
   /** Wizyta odwołana albo miniona: termin w kolorze `muted`, bez przekreślenia. */
   muted?: boolean;
@@ -58,10 +61,10 @@ export function VisitSummary({
   return (
     <div data-testid="visit-summary">
       <p className={`type-date ${tone}`}>{formatDateFull(date)}</p>
-      <div className="flex min-h-touch items-center justify-between gap-3">
+      <div className="flex min-h-touch flex-wrap items-center justify-between gap-x-3">
         <p
-          className={`type-numeric leading-tight font-semibold ${
-            large ? 'text-[2rem]' : 'text-[1.625rem]'
+          className={`type-numeric leading-tight font-semibold whitespace-nowrap ${
+            large ? 'text-[min(2rem,10vw)]' : 'text-[min(1.625rem,9.5vw)]'
           } ${tone}`}
         >
           {formatTimeRange(startMin, endMin - startMin)}

@@ -344,18 +344,19 @@ describe('isServiceBookable', () => {
 });
 
 describe('groupSlots', () => {
-  it('granice pór dnia: 12:00 to już popołudnie, 17:00 to już wieczór', () => {
+  it('granice pór dnia: 12:00 to już popołudnie, 18:00 to już wieczór', () => {
     expect(dayPartOf(h(11, 45))).toBe('morning');
     expect(dayPartOf(h(12))).toBe('afternoon');
-    expect(dayPartOf(h(16, 45))).toBe('afternoon');
-    expect(dayPartOf(h(17))).toBe('evening');
+    expect(dayPartOf(h(17))).toBe('afternoon');
+    expect(dayPartOf(h(17, 45))).toBe('afternoon');
+    expect(dayPartOf(h(18))).toBe('evening');
   });
 
   it('grupuje godziny i pomija puste grupy', () => {
-    expect(groupSlots([h(9), h(11, 45), h(12), h(17), h(18, 30)])).toEqual([
-      { part: 'morning', label: 'Rano', slots: [h(9), h(11, 45)] },
-      { part: 'afternoon', label: 'Po południu', slots: [h(12)] },
-      { part: 'evening', label: 'Wieczorem', slots: [h(17), h(18, 30)] },
+    expect(groupSlots([h(9), h(11, 45), h(12), h(17), h(18), h(18, 30)])).toEqual([
+      { part: 'morning', label: 'Przed południem', slots: [h(9), h(11, 45)] },
+      { part: 'afternoon', label: 'Po południu', slots: [h(12), h(17)] },
+      { part: 'evening', label: 'Wieczorem', slots: [h(18), h(18, 30)] },
     ]);
     expect(groupSlots([h(13, 45), h(14)]).map((g) => g.label)).toEqual(['Po południu']);
     expect(groupSlots([])).toEqual([]);

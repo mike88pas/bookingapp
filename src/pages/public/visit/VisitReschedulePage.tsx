@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import type { Model } from '@bookingapp/shared-types';
 import {
@@ -8,13 +8,17 @@ import {
   parseFlowSearch,
   parseTimeParam,
 } from '@/lib/bookingFlow';
-import { slotNoticeMessage, withRetries } from '@/lib/bookingForm';
+import { freeCancelUntilMs, slotNoticeMessage, withRetries } from '@/lib/bookingForm';
+import { contactChannels } from '@/lib/contact';
 import { rescheduleBooking } from '@/lib/manageApi';
 import { formatSlotRange, formatSlotShort } from '@/lib/slotLabels';
 import {
   MANAGE_MESSAGES,
+  RESCHEDULE_LOSES_CANCEL,
+  actionFailureNotice,
   interpretManageFailure,
   isManageRetryable,
+  losesFreeCancel,
   visitPhase,
 } from '@/lib/visit';
 import { parseVisitToken, visitHash, visitPath } from '@/lib/visitLink';
@@ -22,6 +26,7 @@ import { useTenant } from '@/hooks/useTenant';
 import { useSiteLinks } from '@/hooks/useSiteLinks';
 import { StepLayout } from '@/components/flow/StepLayout';
 import { ContactNotice, SlotPicker } from '@/components/flow/SlotPicker';
+import { ContactActions } from '@/components/public/ContactActions';
 import { primaryButton, secondaryButton } from '@/components/ui/styles';
 import { useVisit } from './useVisit';
 import { VisitNotFound, VisitSkeleton } from './VisitShell';
@@ -39,11 +44,12 @@ export function VisitReschedulePage() {
   const navigate = useNavigate();
   const links = useSiteLinks();
   const token = parseVisitToken(location.hash);
-  const { load, reload } = useVisit(tenant?.id ?? '', bookingId, token);
+  const hasPhone = tenant ? contactChannels(tenant.contact).phone !== null : false;
+  const { load, reload } = useVisit(tenant?.id ?? '', bookingId, token, hasPhone);
 
   const [working, setWorking] = useState(false);
   const sending = useRef(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<ReactNode>(null);
   // Po odmowie serwera wybór godzin zaczyna od nowa (świeże dokumenty dni).
   const [round, setRound] = useState(0);
 
@@ -170,14 +176,24 @@ export function VisitReschedulePage() {
       );
       return;
     } catch (error) {
-      const failure = interpretManageFailure(error);
+      const failure = interpretManageFailure(error, { hasPhone });
       if (failure.kind === 'slot') {
         // Stara wizyta jest nienaruszona; godziny wczytujemy od nowa.
         setNotice(slotNoticeMessage(failure.notice).replace(' — Twoje dane są zapamiętane', ''));
         setRound((value) => value + 1);
         choose(newDate, null);
       } else if (failure.kind === 'message') {
-        setNotice(failure.message);
+        const shown = actionFailureNotice(failure);
+        setNotice(
+          <>
+            <p>{shown.message}</p>
+            {shown.contact && contactChannels(tenant.contact).hasDirectContact && (
+              <div className="mt-3">
+                <ContactActions tenant={tenant} />
+              </div>
+            )}
+          </>
+        );
       } else {
         // Wizyty nie da się już zmienić (albo link stracił ważność) — pokaż aktualny stan.
         reload();
@@ -211,6 +227,24 @@ export function VisitReschedulePage() {
         }
         barLabel="Nowy termin"
         bar={(slot) => (
+          <>
+            {losesFreeCancel(
+              freeCancelUntilMs(
+                slot.date,
+                slot.startMin,
+                tenant.timezone,
+                tenant.bookingLimits.freeCancelMin
+              ),
+              slot.now
+            ) && (
+              <p
+                role="status"
+                className="mb-2 type-support text-ink"
+                data-testid="reschedule-warning"
+              >
+                {RESCHEDULE_LOSES_CANCEL}
+              </p>
+            )}
           <button
             type="button"
             onClick={() => submit(slot.date, slot.startMin)}
@@ -219,6 +253,7 @@ export function VisitReschedulePage() {
           >
             {working ? 'Zmieniam termin…' : `Zmień na: ${formatSlotShort(slot.date, slot.startMin)}`}
           </button>
+          </>
         )}
       />
     </StepLayout>

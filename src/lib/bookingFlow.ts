@@ -23,7 +23,7 @@ export const FLOW_STEP_ORDER: readonly FlowStepId[] = [
 /** Nazwa kroku we wskaźniku. */
 export const FLOW_STEP_LABELS: Record<FlowStepId, string> = {
   usluga: 'Usługa',
-  wariant: 'Wariant',
+  wariant: 'Opcja',
   osoba: 'Osoba',
   termin: 'Termin',
   dane: 'Twoje dane',
@@ -31,7 +31,7 @@ export const FLOW_STEP_LABELS: Record<FlowStepId, string> = {
 
 /** Nagłówek ekranu kroku. */
 export const FLOW_STEP_HEADINGS: Record<FlowRouteStepId, string> = {
-  wariant: 'Wybierz wariant',
+  wariant: 'Wybierz opcję',
   osoba: 'Do kogo?',
   termin: 'Wybierz termin',
   dane: 'Twoje dane',

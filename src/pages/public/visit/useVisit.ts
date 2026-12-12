@@ -19,7 +19,12 @@ interface Settled {
  * dowodem). Brak tokenu = zły link, bez pytania serwera. `set` pozwala
  * podmienić stan wynikiem odwołania albo zmiany terminu.
  */
-export function useVisit(tenantId: string, bookingId: string, token: string | null) {
+export function useVisit(
+  tenantId: string,
+  bookingId: string,
+  token: string | null,
+  hasPhone: boolean
+) {
   const [attempt, setAttempt] = useState(0);
   const [settled, setSettled] = useState<Settled | null>(null);
   const key = `${tenantId}|${bookingId}|${token ?? ''}|${attempt}`;
@@ -36,14 +41,17 @@ export function useVisit(tenantId: string, bookingId: string, token: string | nu
       (error: unknown) => {
         // Bez treści błędu w logu: nic z żądania (token) nie może tam trafić.
         if (!cancelled) {
-          setSettled({ key, result: { status: 'failed', failure: interpretManageFailure(error) } });
+          setSettled({
+            key,
+            result: { status: 'failed', failure: interpretManageFailure(error, { hasPhone }) },
+          });
         }
       }
     );
     return () => {
       cancelled = true;
     };
-  }, [tenantId, bookingId, token, key]);
+  }, [tenantId, bookingId, token, key, hasPhone]);
 
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
   const set = useCallback(

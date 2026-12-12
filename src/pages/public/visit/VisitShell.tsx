@@ -33,7 +33,7 @@ export function VisitShell({ tenant, children }: { tenant: Model.Tenant; childre
 export function VisitSkeleton() {
   return (
     <div role="status" className="appear-delayed">
-      <p className="type-support text-muted">Wczytuję wizytę…</p>
+      <p className="type-support text-muted">Wczytujemy wizytę…</p>
       <div aria-hidden="true" className="mt-4 space-y-3">
         <span className="block h-8 w-2/3 rounded-control bg-soft" />
         <span className="block h-40 rounded-card bg-soft" />

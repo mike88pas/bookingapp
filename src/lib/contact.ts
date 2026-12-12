@@ -1,5 +1,23 @@
 import type { Model } from '@bookingapp/shared-types';
 
+/**
+ * Jak klientka może się skontaktować z salonem — od tego zależą zdania
+ * „zadzwoń" / „napisz do nas": `phone` — salon podał telefon; `message` — jest
+ * tylko e-mail albo Instagram; `none` — żadnego kanału, zostaje wizyta w salonie.
+ */
+export type ContactWay = 'phone' | 'message' | 'none';
+
+export function contactWay(contact: Model.TenantContact | undefined): ContactWay {
+  const channels = contactChannels(contact);
+  if (channels.phone) return 'phone';
+  return channels.hasDirectContact ? 'message' : 'none';
+}
+
+/** Zwykły odnośnik do map z adresem salonu (otwierany w nowej karcie). */
+export function mapsUrl(address: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+}
+
 /** Publiczny kontakt salonu; puste napisy traktujemy jak brak danych. */
 export function contactChannels(contact: Model.TenantContact | undefined) {
   const clean = (value: string | undefined) => {

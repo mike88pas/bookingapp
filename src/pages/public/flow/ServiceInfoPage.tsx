@@ -3,6 +3,7 @@ import type { Model } from '@bookingapp/shared-types';
 import {
   consultationFor,
   isRequestOnly,
+  requestBadge,
   serviceDurationLabel,
   servicePriceLabel,
 } from '@/lib/services';
@@ -14,7 +15,7 @@ import { StepLayout } from '@/components/flow/StepLayout';
 import { ContactActions } from '@/components/public/ContactActions';
 import { card, primaryButton } from '@/components/ui/styles';
 
-const INDIVIDUAL_TERMS = 'Termin i czas ustalamy indywidualnie.';
+const INDIVIDUAL_TERMS = 'Termin, czas i cenę ustalamy indywidualnie.';
 
 /** „30 min" albo „30 min · 120 zł" — tekst nad przyciskiem konsultacji. */
 function consultationSummary(consultation: Model.Service): string {
@@ -36,18 +37,18 @@ export function ServiceInfoPage({ service }: { service: Model.Service }) {
 
   const request = isRequestOnly(service);
   const consultation = request ? consultationFor(service, services) : null;
-  const { hasDirectContact } = contactChannels(tenant.contact);
-  // Opis z bazy może już zawierać to zdanie — nie powtarzamy go.
+  const { hasDirectContact, phone } = contactChannels(tenant.contact);
+  // Opis z bazy może już zawierać takie zdanie — nie powtarzamy go.
   const termsInDescription = service.description
     .toLocaleLowerCase('pl')
-    .includes(INDIVIDUAL_TERMS.slice(0, -1).toLocaleLowerCase('pl'));
+    .includes('ustalamy indywidualnie');
 
   return (
     <StepLayout heading={service.name} title={service.name} backTo={links.home}>
       {request && (
         <p className="-mt-2 mb-4">
           <span className="rounded-pill bg-soft px-2.5 py-1 type-support font-medium text-ink">
-            Na zapytanie
+            {requestBadge(service, phone !== null)}
           </span>
         </p>
       )}
@@ -57,10 +58,12 @@ export function ServiceInfoPage({ service }: { service: Model.Service }) {
       )}
       {request
         ? !termsInDescription && (
-            <p className="mt-3 type-body text-ink">{INDIVIDUAL_TERMS}</p>
+            <p className={`type-body text-ink ${service.description ? 'mt-3' : ''}`}>
+              {INDIVIDUAL_TERMS}
+            </p>
           )
         : (
-            <p className="mt-3 type-body text-ink">
+            <p className={`type-body text-ink ${service.description ? 'mt-3' : ''}`}>
               Tej usługi nie umówisz teraz online — skontaktuj się z nami.
             </p>
           )}

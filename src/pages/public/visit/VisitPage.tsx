@@ -1,17 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { CalendarCheck, CalendarX, Check, MapPin } from 'lucide-react';
+import { CalendarCheck, Check, MapPin } from 'lucide-react';
 import type { Model } from '@bookingapp/shared-types';
-import { formatInstantInZone, withRetries } from '@/lib/bookingForm';
-import { contactChannels } from '@/lib/contact';
+import { changeDeadlineLine, formatInstantInZone, withRetries } from '@/lib/bookingForm';
+import {
+  CALENDAR_FILE_NAME,
+  CALENDAR_MIME,
+  buildIcs,
+  visitCalendarEvent,
+} from '@/lib/calendarFile';
+import { contactChannels, contactWay, mapsUrl } from '@/lib/contact';
+import { salonTexts } from '@/lib/salonTexts';
 import { cancelBooking } from '@/lib/manageApi';
 import {
   MANAGE_MESSAGES,
+  RESCHEDULED_FLASH,
+  actionFailureNotice,
   blockedNote,
   bookedToManaged,
   cancelQuestion,
   interpretManageFailure,
+  isClosedPhase,
   isManageRetryable,
+  linkNote,
   readBookedState,
   visitPhase,
   visitTexts,
@@ -71,7 +82,8 @@ export function VisitPage() {
   // Chwila wejścia na ekran — tylko do stanu „tuż po rezerwacji", zanim odpowie serwer.
   const [enteredAt] = useState(() => Date.now());
 
-  const { load, reload, set } = useVisit(tenant?.id ?? '', bookingId, token);
+  const hasPhone = tenant ? contactChannels(tenant.contact).phone !== null : false;
+  const { load, reload, set } = useVisit(tenant?.id ?? '', bookingId, token, hasPhone);
 
   const [confirming, setConfirming] = useState(false);
   const [working, setWorking] = useState(false);
@@ -113,6 +125,7 @@ export function VisitPage() {
   if (!tenant) return null;
 
   const contact = contactChannels(tenant.contact);
+  const way = contactWay(tenant.contact);
   const visitPathname = links.to(visitPath(bookingId));
   const hash = token !== null ? visitHash(token) : '';
 
@@ -139,6 +152,30 @@ export function VisitPage() {
     }
   };
 
+  // Plik .ics powstaje wyłącznie tutaj, w przeglądarce (opis zawiera link z tokenem).
+  const addToCalendar = () => {
+    if (token === null || !booking) return;
+    const ics = buildIcs(
+      visitCalendarEvent({
+        booking,
+        salonName: tenant.displayName,
+        address: contact.address,
+        timezone: tenant.timezone,
+        visitUrl: visitUrl(window.location.origin, visitPathname, token),
+        host: window.location.hostname,
+        nowMs: Date.now(),
+      })
+    );
+    const href = URL.createObjectURL(new Blob([ics], { type: CALENDAR_MIME }));
+    const anchor = document.createElement('a');
+    anchor.href = href;
+    anchor.download = CALENDAR_FILE_NAME;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+  };
+
   const confirmCancel = async () => {
     if (token === null || working) return;
     setWorking(true);
@@ -152,15 +189,15 @@ export function VisitPage() {
       setConfirming(false);
       headingRef.current?.focus();
     } catch (error) {
-      const failure = interpretManageFailure(error);
+      const failure = interpretManageFailure(error, { hasPhone });
       setConfirming(false);
       if (failure.kind === 'not_found' || failure.kind === 'not_allowed') {
         // Stan wizyty się zmienił (albo link stracił ważność) — pokazujemy aktualny.
         reload();
       } else if (failure.kind === 'message') {
-        setActionError({ message: failure.message, contact: failure.contact });
+        setActionError(actionFailureNotice(failure));
       } else {
-        setActionError({ message: MANAGE_MESSAGES.network });
+        setActionError({ message: MANAGE_MESSAGES.actionFailed, contact: true });
       }
     } finally {
       setWorking(false);
@@ -202,7 +239,7 @@ export function VisitPage() {
                   ? load.failure.message
                   : MANAGE_MESSAGES.network}
               </p>
-              <button type="button" onClick={reload} className={`${secondaryButton} mt-5`}>
+              <button type="button" onClick={reload} className={`${primaryButton} mt-5`}>
                 Spróbuj ponownie
               </button>
               {contact.hasDirectContact && (
@@ -225,11 +262,10 @@ export function VisitPage() {
     bookedService && bookedService.variants.length <= 1 ? null : booking.variantLabel;
   const deadline = formatInstantInZone(booking.freeCancelUntilMs, tenant.timezone);
   const blocked = active
-    ? blockedNote(booking.cancelBlockedReason ?? booking.rescheduleBlockedReason, deadline)
+    ? blockedNote(booking.cancelBlockedReason ?? booking.rescheduleBlockedReason, deadline, way)
     : phase === 'in_progress'
-      ? blockedNote('visit_started', deadline)
+      ? blockedNote('visit_started', deadline, way)
       : null;
-  const StatusIcon = phase === 'cancelled' ? CalendarX : phase === 'past' ? Check : CalendarCheck;
 
   return (
     <VisitShell tenant={tenant}>
@@ -243,24 +279,26 @@ export function VisitPage() {
       )}
       {title}
 
-      {!justBooked && (
+      {/* W stanach końcowych (odwołana, odbyła się) nagłówek mówi wszystko. */}
+      {!justBooked && (active || phase === 'in_progress') && (
         <p
-          className={`mt-3 inline-flex min-h-8 items-center gap-1.5 rounded-pill px-3 type-support font-medium text-ink ${
-            active || phase === 'in_progress' ? 'bg-success-soft' : 'bg-soft'
-          }`}
+          className="mt-3 inline-flex min-h-8 items-center gap-1.5 rounded-pill bg-success-soft px-3 type-support font-medium text-ink"
           data-testid="visit-status"
         >
-          <StatusIcon
-            className={`size-4 ${active || phase === 'in_progress' ? 'text-success' : 'text-muted'}`}
-            aria-hidden="true"
-          />
+          <CalendarCheck className="size-4 text-success" aria-hidden="true" />
           {texts.status}
         </p>
       )}
 
       {flash === 'rescheduled' && active && (
         <p role="status" className="mt-3 type-body text-ink" data-testid="visit-flash">
-          Termin zmieniony. Poniżej nowy termin wizyty.
+          {RESCHEDULED_FLASH}
+        </p>
+      )}
+
+      {phase === 'cancelled' && booking.cancelledBy !== 'staff' && (
+        <p className="mt-2 type-body text-muted" data-testid="cancel-thanks">
+          {salonTexts(tenant).cancelThanks}
         </p>
       )}
 
@@ -275,17 +313,27 @@ export function VisitPage() {
           price={booking}
           payInSalon={tenant.paymentMode === 'none'}
           large
-          muted={phase === 'cancelled' || phase === 'past'}
+          muted={isClosedPhase(phase)}
         />
         {contact.address && (
-          <p className="mt-3 flex items-start gap-2 border-t border-line pt-3 type-body text-ink">
-            <MapPin className="mt-1 size-4 shrink-0 text-muted" aria-hidden="true" />
-            {contact.address}
-          </p>
+          <div className="mt-3 border-t border-line pt-3">
+            <p className="flex items-start gap-2 type-body text-ink">
+              <MapPin className="mt-1 size-4 shrink-0 text-muted" aria-hidden="true" />
+              {contact.address}
+            </p>
+            <a
+              href={mapsUrl(contact.address)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="-my-1 ml-4 inline-flex min-h-touch items-center rounded-control px-2 type-support font-medium text-ink underline underline-offset-4"
+            >
+              Pokaż na mapie
+            </a>
+          </div>
         )}
         {active && booking.canCancel && (
           <p className="mt-2 type-support type-numeric text-muted" data-testid="free-cancel">
-            Bezpłatnie odwołasz do: {deadline}
+            {changeDeadlineLine(deadline, way)}
           </p>
         )}
       </section>
@@ -301,7 +349,7 @@ export function VisitPage() {
 
       {active && (
         <section aria-label="Link do wizyty" className="mt-6">
-          <div className={actionPair}>
+          <div className="grid gap-2">
             <button type="button" onClick={copyLink} className={primaryButton}>
               {copied === 'copied' ? 'Skopiowano' : 'Skopiuj link do wizyty'}
             </button>
@@ -310,6 +358,9 @@ export function VisitPage() {
                 Udostępnij
               </button>
             )}
+            <button type="button" onClick={addToCalendar} className={secondaryButton}>
+              Dodaj do kalendarza
+            </button>
           </div>
           <p role="status" className="sr-only">
             {copied === 'copied' ? 'Link do wizyty skopiowany.' : ''}
@@ -320,11 +371,7 @@ export function VisitPage() {
             </p>
           )}
           <p className="mt-3 rounded-card bg-soft p-card type-support text-ink">
-            {booking.canCancel || booking.canReschedule
-              ? 'Zachowaj ten link — przez niego zmienisz albo odwołasz wizytę.'
-              : 'Zachowaj ten link — przez niego wrócisz do szczegółów wizyty.'}{' '}
-            Nie wysyłamy jeszcze SMS‑ów ani e‑maili z potwierdzeniem, więc to jedyny sposób, żeby
-            tu wrócić.
+            {linkNote(booking.canCancel || booking.canReschedule)}
           </p>
         </section>
       )}
@@ -409,9 +456,9 @@ export function VisitPage() {
         </section>
       )}
 
-      {(phase === 'cancelled' || phase === 'past') && (
+      {isClosedPhase(phase) && (
         <Link to={links.home} className={`${primaryButton} mt-6`}>
-          {phase === 'cancelled' ? 'Umów nową wizytę' : 'Umów kolejną'}
+          {phase === 'past' ? 'Umów kolejną' : 'Umów nową wizytę'}
         </Link>
       )}
     </VisitShell>

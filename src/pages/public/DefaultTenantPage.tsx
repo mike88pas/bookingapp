@@ -46,7 +46,12 @@ export function DefaultTenantPage() {
           <h2 id="uslugi-naglowek" className="type-section-title text-ink">
             Usługi
           </h2>
-          <ServiceCatalog staff={staff} categories={categories} services={services} />
+          <ServiceCatalog
+            staff={staff}
+            categories={categories}
+            services={services}
+            hasPhone={Boolean(tenant.contact?.phone?.trim())}
+          />
         </section>
 
         {staff.length > 0 && (

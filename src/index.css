@@ -195,15 +195,21 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
+/*
+ * Domyślny obrys fokusu stoi w warstwie `base`, żeby klasy narzędziowe
+ * (`outline-none` na polu wewnątrz ramki z własnym obrysem) mogły go wyłączyć.
+ */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
 
-/* Nagłówek ekranu dostaje fokus po zmianie trasy — bez obrysu, to nie kontrolka. */
-[data-route-focus]:focus,
-[data-route-focus]:focus-visible {
-  outline: none;
+  /* Nagłówek ekranu dostaje fokus po zmianie trasy — bez obrysu, to nie kontrolka. */
+  [data-route-focus]:focus,
+  [data-route-focus]:focus-visible {
+    outline: none;
+  }
 }
 
 /* Ikony (lucide): grubość kreski z motywu. */

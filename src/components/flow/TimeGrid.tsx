@@ -18,7 +18,7 @@ export const timeGridColumns =
 
 /**
  * Godziny dnia jako grupa pól jednokrotnego wyboru z legendą „Godzina",
- * w grupach „Rano" / „Po południu" / „Wieczorem". Godziny przychodzą jako
+ * w grupach „Przed południem" / „Po południu" / „Wieczorem". Godziny przychodzą jako
  * minuty startu w strefie salonu — nigdy nie przechodzą przez `Date`.
  * Zaznaczona godzina ma wypełnienie i znak wyboru; fokus klawiatury jest
  * widoczny także na niej (obrys poza wypełnieniem).
@@ -77,7 +77,7 @@ export function TimeGrid({ groups, selectedStartMin, onSelect }: TimeGridProps) 
 export function TimeGridSkeleton() {
   return (
     <div role="status" className="appear-delayed">
-      <p className="type-support text-muted">Wczytuję wolne godziny…</p>
+      <p className="type-support text-muted">Wczytujemy wolne godziny…</p>
       <div aria-hidden="true" className={`mt-3 ${timeGridColumns}`}>
         {Array.from({ length: 12 }, (_, index) => (
           <span key={index} className="block h-action rounded-control bg-soft" />

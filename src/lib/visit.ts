@@ -3,6 +3,7 @@
 // `rescheduleBooking`. Czyste funkcje; „teraz" jest parametrem.
 import { Model } from '@bookingapp/shared-types';
 import { isFunctionMissing, type SlotNotice } from './bookingForm';
+import type { ContactWay } from './contact';
 import { formatDateOn, formatSlotTime } from './slotLabels';
 
 /**
@@ -60,13 +61,20 @@ export function readBookedState(
 
 /**
  * `scheduled` — umówiona i jeszcze przed nami; `in_progress` — właśnie trwa;
- * `cancelled` — odwołana; `past` — odbyła się (albo minęła).
+ * `cancelled` — odwołana; `past` — odbyła się (albo minęła); `missed` — salon
+ * odnotował nieprzyjście (nie piszemy wtedy, że wizyta „się odbyła").
  */
-export type VisitPhase = 'scheduled' | 'in_progress' | 'cancelled' | 'past';
+export type VisitPhase = 'scheduled' | 'in_progress' | 'cancelled' | 'past' | 'missed';
+
+/** Stany końcowe: bez działań na wizycie i bez pigułki statusu. */
+export function isClosedPhase(phase: VisitPhase): boolean {
+  return phase === 'cancelled' || phase === 'past' || phase === 'missed';
+}
 
 export function visitPhase(booking: Pick<Model.ManagedBooking, 'status' | 'timing'>): VisitPhase {
   if (booking.status === 'cancelled') return 'cancelled';
-  if (booking.status === 'completed' || booking.status === 'no_show') return 'past';
+  if (booking.status === 'no_show') return 'missed';
+  if (booking.status === 'completed') return 'past';
   if (booking.timing === 'past') return 'past';
   return booking.timing === 'in_progress' ? 'in_progress' : 'scheduled';
 }
@@ -84,6 +92,8 @@ export function visitTexts(phase: VisitPhase, justBooked: boolean): VisitTexts {
       return { heading: 'Wizyta odwołana', status: 'Odwołana' };
     case 'past':
       return { heading: 'Ta wizyta już się odbyła', status: 'Odbyła się' };
+    case 'missed':
+      return { heading: 'Ten termin już minął', status: 'Termin minął' };
     case 'in_progress':
       return { heading: 'Twoja wizyta', status: 'Trwa' };
     case 'scheduled':
@@ -124,9 +134,17 @@ export function isManageRetryable(error: unknown): boolean {
 }
 
 export const MANAGE_MESSAGES = {
-  network: 'Nie udało się połączyć. Sprawdź połączenie i spróbuj ponownie.',
+  network: 'Sprawdź połączenie i spróbuj ponownie.',
+  /**
+   * Odwołanie albo zmiana terminu nie doszły do skutku z nieznanego powodu
+   * (brak sieci albo błąd serwera — przeglądarka ich nie odróżnia).
+   */
+  actionFailed:
+    'Nie udało się zapisać zmiany. Sprawdź połączenie i spróbuj ponownie, a jeśli to nie pomoże — skontaktuj się z salonem.',
   tooManyAttempts: 'Spróbuj ponownie za kilka minut.',
   unavailable: 'Zarządzanie wizytą online jest chwilowo niedostępne — zadzwoń lub napisz do salonu.',
+  /** To samo dla salonu bez telefonu. */
+  unavailableNoPhone: 'Zarządzanie wizytą online jest chwilowo niedostępne — napisz do salonu.',
   serviceNotBookable: 'Tej wizyty nie przeniesiemy online — skontaktuj się z salonem.',
 } as const;
 
@@ -139,10 +157,20 @@ export type ManageFailure =
   | { kind: 'slot'; notice: SlotNotice }
   | { kind: 'message'; message: string; contact?: boolean; retry?: boolean };
 
-/** Zamienia błąd funkcji zarządzania na działanie ekranu. */
-export function interpretManageFailure(error: unknown): ManageFailure {
+/**
+ * Zamienia błąd funkcji zarządzania na działanie ekranu.
+ * `hasPhone` — czy salon podał telefon (inaczej nie piszemy „zadzwoń").
+ */
+export function interpretManageFailure(
+  error: unknown,
+  options: { hasPhone: boolean }
+): ManageFailure {
   if (isFunctionMissing(error)) {
-    return { kind: 'message', message: MANAGE_MESSAGES.unavailable, contact: true };
+    return {
+      kind: 'message',
+      message: options.hasPhone ? MANAGE_MESSAGES.unavailable : MANAGE_MESSAGES.unavailableNoPhone,
+      contact: true,
+    };
   }
   const details = readManageDetails(error);
   if (details === null) return { kind: 'message', message: MANAGE_MESSAGES.network, retry: true };
@@ -169,17 +197,53 @@ export function interpretManageFailure(error: unknown): ManageFailure {
 }
 
 /**
+ * Komunikat po nieudanym odwołaniu albo zmianie terminu. Błąd bez kodu
+ * (`internal`, brak sieci) po automatycznych ponowieniach odsyła też do
+ * salonu — samo „spróbuj ponownie" zostawiłoby klientkę bez wyjścia.
+ */
+export function actionFailureNotice(
+  failure: Extract<ManageFailure, { kind: 'message' }>
+): { message: string; contact: boolean } {
+  return failure.retry
+    ? { message: MANAGE_MESSAGES.actionFailed, contact: true }
+    : { message: failure.message, contact: failure.contact === true };
+}
+
+/**
+ * Po przeniesieniu wizyty na ten termin klientka nie odwoła jej już online:
+ * termin bezpłatnego odwołania nowego terminu (`freeCancelUntilMs`) już minął.
+ */
+export function losesFreeCancel(newFreeCancelUntilMs: number | null, now: number): boolean {
+  return newFreeCancelUntilMs !== null && newFreeCancelUntilMs <= now;
+}
+
+/** Notatka o linku pod przyciskami; `canChange` — czy przez link da się jeszcze coś zmienić. */
+export function linkNote(canChange: boolean): string {
+  return canChange
+    ? 'Zapisz ten link — to Twoje potwierdzenie. Z niego zmienisz albo odwołasz wizytę. SMS‑a z potwierdzeniem na razie nie wysyłamy.'
+    : 'Zapisz ten link — to Twoje potwierdzenie i jedyny sposób, żeby wrócić do szczegółów wizyty. SMS‑a z potwierdzeniem na razie nie wysyłamy.';
+}
+
+export const RESCHEDULED_FLASH = 'Gotowe, termin zmieniony.';
+
+export const RESCHEDULE_LOSES_CANCEL = 'Po przeniesieniu na ten termin nie odwołasz już wizyty online.';
+
+/**
  * Notatka, gdy klientka nie może już sama odwołać ani zmienić wizyty.
- * `deadline` — termin bezpłatnego odwołania jako „wt. 15 grudnia, 10:30".
+ * `deadline` — termin samodzielnej zmiany jako „wt. 15 grudnia, 10:30".
  * `null`, gdy nie ma czego tłumaczyć (wizyta odwołana albo zakończona).
  */
 export function blockedNote(
   reason: Model.ManageBlockedReason | null,
-  deadline: string
+  deadline: string,
+  way: ContactWay
 ): string | null {
   switch (reason) {
-    case 'free_cancel_deadline_passed':
-      return `Bezpłatnie można było odwołać albo zmienić wizytę do: ${deadline}. Jeśli coś się zmieniło, skontaktuj się z salonem.`;
+    case 'free_cancel_deadline_passed': {
+      const how =
+        way === 'phone' ? ' — zadzwoń albo napisz.' : way === 'message' ? ' — napisz do nas.' : '.';
+      return `Online można było zmienić albo odwołać wizytę do: ${deadline}. Jeśli coś Ci wypadło, daj nam znać${how}`;
+    }
     case 'visit_started':
       return 'Wizyta już się zaczęła — online nie da się jej zmienić.';
     default:

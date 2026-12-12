@@ -5,6 +5,7 @@ import {
   NOTE_COUNTER_FROM,
   NOTE_MAX,
   bookingSignature,
+  changeDeadlineLine,
   browserSessionStore,
   buildBookingRequest,
   clearBookingSession,
@@ -15,8 +16,10 @@ import {
   freeCancelUntilMs,
   idempotencyKeyFor,
   interpretFailure,
+  lastMinuteLine,
   loadDraft,
   newIdempotencyKey,
+  noteHint,
   saveDraft,
   validateField,
   validateForm,
@@ -29,7 +32,8 @@ import {
 } from '@/lib/bookingForm';
 import { createBooking } from '@/lib/bookingApi';
 import { consentConfig } from '@/lib/consent';
-import { contactChannels } from '@/lib/contact';
+import { contactChannels, contactWay } from '@/lib/contact';
+import { salonTexts } from '@/lib/salonTexts';
 import { variantDurationMin } from '@/lib/services';
 import { weekStartOf } from '@/lib/slotCalendar';
 import { visitHash, visitPath } from '@/lib/visitLink';
@@ -57,7 +61,7 @@ type MessageFailure = Extract<SubmitFailure, { kind: 'message' }>;
 
 /**
  * Krok „Twoje dane": zwarte podsumowanie wyboru, notatka „Przed wizytą",
- * pola, zgoda i przycisk „Rezerwuję wizytę".
+ * pola, zgoda i przycisk „Umawiam wizytę".
  *
  * Rezerwację zapisuje wyłącznie funkcja `createBooking` (zasada twarda 1);
  * cenę i czas serwer czyta z bazy. Dane osobowe żyją w pamięci sesji
@@ -136,6 +140,7 @@ export function DetailsStep({
   const durationMin = variantDurationMin(variant);
   const contact = contactChannels(tenant.contact);
   const consent = consentConfig(tenant);
+  const way = contactWay(tenant.contact);
   const target: BookingTarget = {
     tenantId: tenant.id,
     serviceId: service.id,
@@ -254,7 +259,7 @@ export function DetailsStep({
             <a
               href={termHref}
               onClick={changeTerm}
-              className="-mr-2 inline-flex min-h-touch shrink-0 items-center rounded-control px-2 type-body font-medium text-ink underline underline-offset-4"
+              className="-mx-2 inline-flex min-h-touch shrink-0 items-center rounded-control px-2 type-body font-medium text-ink underline underline-offset-4"
             >
               Zmień termin
             </a>
@@ -264,8 +269,8 @@ export function DetailsStep({
       {cancelUntil !== null && (
         <p className="mt-2 px-card type-support type-numeric text-muted" data-testid="free-cancel">
           {cancelUntil > calendar.now
-            ? `Bezpłatnie odwołasz do: ${formatInstantInZone(cancelUntil, tenant.timezone)}`
-            : 'Termin bezpłatnego odwołania online już minął — w razie zmiany skontaktuj się z salonem.'}
+            ? changeDeadlineLine(formatInstantInZone(cancelUntil, tenant.timezone), way)
+            : lastMinuteLine(tenant.bookingLimits.freeCancelMin, way)}
         </p>
       )}
 
@@ -332,10 +337,11 @@ export function DetailsStep({
             onChange={(event) => setField('email', event.target.value)}
             onBlur={() => validateOnBlur('email')}
             error={errors.email}
+            hint="Na razie nie wysyłamy potwierdzeń e-mailem."
           />
           <TextAreaField
             id={FIELD_IDS.note}
-            label="Uwaga dla salonu"
+            label="Wiadomość dla salonu"
             optional
             name="note"
             rows={2}
@@ -343,7 +349,7 @@ export function DetailsStep({
             onChange={(event) => setField('note', event.target.value)}
             onBlur={() => validateOnBlur('note')}
             error={errors.note}
-            hint="Nie wpisuj tu informacji o zdrowiu ani alergiach — powiedz o nich w salonie."
+            hint={noteHint(way, salonTexts(tenant).noteExample)}
             aside={
               noteLength >= NOTE_COUNTER_FROM ? (
                 <p
@@ -367,8 +373,10 @@ export function DetailsStep({
             onChange={(checked) => setField('consent', checked)}
             error={errors.consent}
           >
-            Akceptuję zasady rezerwacji. Administratorem moich danych jest{' '}
-            {consent.administratorName}; przetwarza je, żeby umówić i obsłużyć wizytę. Więcej:{' '}
+            {/* TODO(Michał): tekst tymczasowy — ostateczną treść zgody zatwierdza Michał. */}
+            Wiem, do kiedy mogę zmienić lub odwołać wizytę. {consent.administratorName} użyje
+            mojego imienia i telefonu tylko do umówienia tej wizyty i kontaktu w jej sprawie.
+            Więcej:{' '}
             <a
               href={links.to(consent.infoPath)}
               target="_blank"
@@ -408,7 +416,7 @@ export function DetailsStep({
           aria-disabled={submitting || undefined}
           className={`${primaryButton} mt-6 aria-disabled:opacity-80`}
         >
-          {submitting ? 'Rezerwuję…' : failure?.retry ? 'Spróbuj ponownie' : 'Rezerwuję wizytę'}
+          {submitting ? 'Umawiam…' : failure?.retry ? 'Spróbuj ponownie' : 'Umawiam wizytę'}
         </button>
       </form>
     </StepLayout>

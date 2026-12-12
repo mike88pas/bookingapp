@@ -282,21 +282,21 @@ export interface SlotGroup {
 }
 
 const NOON = 12 * 60;
-const EVENING = 17 * 60;
+const EVENING = 18 * 60;
 
 const DAY_PART_LABELS: Record<DayPart, string> = {
-  morning: 'Rano',
+  morning: 'Przed południem',
   afternoon: 'Po południu',
   evening: 'Wieczorem',
 };
 
-/** Pora dnia dla minuty startu: rano do 12:00, po południu 12:00–17:00, potem wieczór. */
+/** Pora dnia dla minuty startu: przed południem do 12:00, po południu 12:00–18:00, potem wieczór. */
 export function dayPartOf(startMin: number): DayPart {
   if (startMin < NOON) return 'morning';
   return startMin < EVENING ? 'afternoon' : 'evening';
 }
 
-/** Godziny w grupach „Rano" / „Po południu" / „Wieczorem"; pusta grupa znika. */
+/** Godziny w grupach „Przed południem" / „Po południu" / „Wieczorem"; pusta grupa znika. */
 export function groupSlots(slots: readonly number[]): SlotGroup[] {
   const parts: DayPart[] = ['morning', 'afternoon', 'evening'];
   return parts

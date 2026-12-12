@@ -85,7 +85,7 @@ export const PRICE_IN_SALON_NOTE =
 
 /** Dopisek przy cenie „od" w kroku wariantu i w podsumowaniu. */
 export const PRICE_FROM_NOTE =
-  'Ostateczną cenę potwierdzimy w salonie przed rozpoczęciem.';
+  'Dokładną cenę podamy w salonie, zanim zaczniemy.';
 
 /** Czy wśród usług rezerwowanych online jest taka bez żadnej podanej kwoty. */
 export function hasServiceWithoutPrice(services: Model.Service[]): boolean {
@@ -104,6 +104,15 @@ export function isFromPrice(
 /** Usługę „na zapytanie" klientka tylko ogląda; termin ustala salon. */
 export function isRequestOnly(service: Model.Service): boolean {
   return service.bookingMode === 'request';
+}
+
+/**
+ * Etykieta usługi „na zapytanie": z konsultacją — „Po konsultacji"; bez niej
+ * termin ustala się bezpośrednio (telefonicznie tylko, gdy salon ma telefon).
+ */
+export function requestBadge(service: Model.Service, hasPhone: boolean): string {
+  if (service.consultationServiceId) return 'Po konsultacji';
+  return hasPhone ? 'Termin ustalamy telefonicznie' : 'Termin ustalamy indywidualnie';
 }
 
 /** Czy usługę da się (docelowo) zarezerwować online: tryb `instant` i poprawny wariant. */

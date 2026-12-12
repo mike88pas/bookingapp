@@ -8,6 +8,7 @@ import {
   hasServiceWithoutPrice,
   isRequestOnly,
   PRICE_IN_SALON_NOTE,
+  requestBadge,
   serviceDurationLabel,
   servicePriceLabel,
 } from '@/lib/services';
@@ -20,6 +21,8 @@ interface ServiceCatalogProps {
   staff: Model.Staff[];
   categories: Model.ServiceCategory[];
   services: Model.Service[];
+  /** Czy salon podał telefon — od tego zależy etykieta usług bez rezerwacji online. */
+  hasPhone: boolean;
 }
 
 /** Twarda spacja przed „·": separator nigdy nie zostaje sam na końcu linii. */
@@ -30,7 +33,7 @@ const SEPARATOR = ' · ';
  * (kolejność `order`), z przyklejonym paskiem kategorii. Cały wiersz usługi
  * jest celem dotyku i prowadzi do flow.
  */
-export function ServiceCatalog({ staff, categories, services }: ServiceCatalogProps) {
+export function ServiceCatalog({ staff, categories, services, hasPhone }: ServiceCatalogProps) {
   const groups = groupServicesByCategory(categories, services);
 
   if (groups.length === 0) {
@@ -82,7 +85,7 @@ export function ServiceCatalog({ staff, categories, services }: ServiceCatalogPr
               </h3>
               {performer && (
                 <p className="mt-0.5 type-support text-muted">
-                  Wykonuje: {performer.displayName}
+                  Przyjmuje: {performer.displayName}
                 </p>
               )}
               {group.category?.description && (
@@ -96,6 +99,7 @@ export function ServiceCatalog({ staff, categories, services }: ServiceCatalogPr
                     key={service.id}
                     service={service}
                     staff={staff}
+                    hasPhone={hasPhone}
                     showPerformers={showPerformers && !performer}
                   />
                 ))}
@@ -113,9 +117,10 @@ interface ServiceRowProps {
   staff: Model.Staff[];
   /** Osoby w wierszu — tylko gdy kategorii nie wykonuje jedna osoba. */
   showPerformers: boolean;
+  hasPhone: boolean;
 }
 
-function ServiceRow({ service, staff, showPerformers }: ServiceRowProps) {
+function ServiceRow({ service, staff, showPerformers, hasPhone }: ServiceRowProps) {
   const links = useSiteLinks();
   const request = isRequestOnly(service);
   const meta = request
@@ -137,7 +142,7 @@ function ServiceRow({ service, staff, showPerformers }: ServiceRowProps) {
             <span className="type-item-title text-ink">{service.name}</span>
             {request && (
               <span className="mt-0.5 shrink-0 rounded-pill bg-soft px-2.5 py-0.5 type-support font-medium text-ink">
-                Na zapytanie
+                {requestBadge(service, hasPhone)}
               </span>
             )}
           </span>
@@ -153,7 +158,7 @@ function ServiceRow({ service, staff, showPerformers }: ServiceRowProps) {
           )}
           {performers.length > 0 && (
             <span className="mt-0.5 block type-support text-muted">
-              Wykonuje: {performers.map((p) => p.displayName).join(', ')}
+              Przyjmuje: {performers.map((p) => p.displayName).join(', ')}
             </span>
           )}
         </span>

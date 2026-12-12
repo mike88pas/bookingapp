@@ -7,6 +7,7 @@
 // funkcja `createBooking` (zasada twarda 1), a cenę i czas czyta serwer.
 import { instantToZoned, zonedToInstant } from '@bookingapp/booking-core';
 import { Model } from '@bookingapp/shared-types';
+import type { ContactWay } from './contact';
 import { formatSlotShort } from './slotLabels';
 
 const LIMITS = Model.CREATE_BOOKING_INPUT_LIMITS;
@@ -35,12 +36,15 @@ export const EMPTY_FORM: FormValues = { name: '', phone: '', email: '', note: ''
 
 export const FORM_MESSAGES = {
   name: 'Wpisz imię.',
+  nameTooShort: 'Wpisz co najmniej 2 litery.',
   nameTooLong: `Imię i nazwisko mogą mieć najwyżej ${LIMITS.clientNameMax} znaków.`,
   phone: 'Wpisz numer telefonu — 9 cyfr.',
+  /** Numer przeszedł walidację w przeglądarce, ale odrzucił go serwer. */
+  phoneRejected: 'Sprawdź numer telefonu — nie udało się go przyjąć.',
   email: 'Sprawdź adres e-mail.',
   noteTooLong: `Uwaga może mieć najwyżej ${LIMITS.clientNoteMax} znaków.`,
   noteInvalid: 'Usuń z uwagi nietypowe znaki.',
-  consent: 'Zaznacz zgodę, żeby zarezerwować.',
+  consent: 'Zaznacz pole powyżej, żeby umówić wizytę.',
 } as const;
 
 /** Od tylu znaków pod polem uwagi pojawia się licznik. */
@@ -81,7 +85,8 @@ export function validateField(field: FormField, values: FormValues): string | nu
   switch (field) {
     case 'name': {
       const name = cleanName(values.name);
-      if (name.length < LIMITS.clientNameMin) return FORM_MESSAGES.name;
+      if (name.length === 0) return FORM_MESSAGES.name;
+      if (name.length < LIMITS.clientNameMin) return FORM_MESSAGES.nameTooShort;
       return name.length > LIMITS.clientNameMax ? FORM_MESSAGES.nameTooLong : null;
     }
     case 'phone':
@@ -411,8 +416,12 @@ function visitsCount(count: number): string {
 export const SUBMIT_MESSAGES = {
   network: 'Nie udało się wysłać rezerwacji. Sprawdź połączenie i spróbuj ponownie.',
   tooManyAttempts: 'Spróbuj ponownie za kilka minut.',
+  salonLimit: 'Rezerwacja online jest w tej chwili niedostępna — zadzwoń do salonu.',
+  salonLimitNoPhone: 'Rezerwacja online jest w tej chwili niedostępna — napisz do salonu.',
   blocked: 'Tej wizyty nie umówimy online — skontaktuj się z salonem.',
   unavailable: 'Rezerwacja online jest chwilowo niedostępna — zadzwoń lub napisz do salonu.',
+  /** To samo dla salonu bez telefonu. */
+  unavailableNoPhone: 'Rezerwacja online jest chwilowo niedostępna — napisz do salonu.',
   serviceNotBookable: 'Tej usługi nie umówimy teraz online. Wybierz inną usługę z listy.',
   salonUnavailable: 'Rezerwacja online w tym salonie jest teraz niedostępna.',
   slotCollision:
@@ -455,10 +464,15 @@ function fieldFailure(
       return {
         kind: 'field',
         field: 'name',
-        message: details.issue === 'too_long' ? FORM_MESSAGES.nameTooLong : FORM_MESSAGES.name,
+        message:
+          details.issue === 'too_long'
+            ? FORM_MESSAGES.nameTooLong
+            : details.issue === 'too_short'
+              ? FORM_MESSAGES.nameTooShort
+              : FORM_MESSAGES.name,
       };
     case 'clientPhone':
-      return { kind: 'field', field: 'phone', message: FORM_MESSAGES.phone };
+      return { kind: 'field', field: 'phone', message: FORM_MESSAGES.phoneRejected };
     case 'clientEmail':
       return { kind: 'field', field: 'email', message: FORM_MESSAGES.email };
     case 'clientNote':
@@ -488,7 +502,13 @@ function fieldFailure(
  */
 export function interpretFailure(error: unknown, options: { hasPhone: boolean }): SubmitFailure {
   if (isFunctionMissing(error)) {
-    return { kind: 'message', message: SUBMIT_MESSAGES.unavailable, contact: true };
+    return {
+      kind: 'message',
+      message: options.hasPhone
+        ? SUBMIT_MESSAGES.unavailable
+        : SUBMIT_MESSAGES.unavailableNoPhone,
+      contact: true,
+    };
   }
   const details = readErrorDetails(error);
   if (details === null) return { kind: 'message', message: SUBMIT_MESSAGES.network, retry: true };
@@ -512,15 +532,70 @@ export function interpretFailure(error: unknown, options: { hasPhone: boolean })
     case 'online_booking_blocked':
       return { kind: 'message', message: SUBMIT_MESSAGES.blocked, contact: true };
     case 'too_many_attempts':
-      return { kind: 'message', message: SUBMIT_MESSAGES.tooManyAttempts };
+      // `scope: 'salon'` — godzinny limit rezerwacji online salonu: czekanie
+      // kilku minut nie pomoże, zostaje kontakt z salonem.
+      return details.scope === 'salon'
+        ? {
+            kind: 'message',
+            message: options.hasPhone
+              ? SUBMIT_MESSAGES.salonLimit
+              : SUBMIT_MESSAGES.salonLimitNoPhone,
+            contact: true,
+          }
+        : { kind: 'message', message: SUBMIT_MESSAGES.tooManyAttempts };
     case 'try_again':
       return { kind: 'message', message: SUBMIT_MESSAGES.network, retry: true };
   }
 }
 
 // ------------------------------------------------------------
-// Termin bezpłatnego odwołania
+// Termin samodzielnej zmiany i odwołania
 // ------------------------------------------------------------
+
+/** Co klientka ma zrobić, gdy online już się nie da — zależnie od kontaktu salonu. */
+const LATER: Record<ContactWay, string> = {
+  phone: 'zadzwoń',
+  message: 'napisz do nas',
+  none: 'daj nam znać w salonie',
+};
+
+/** „24 godziny", „1 godzinę", „36 godzin"; niepełne godziny jako „1 godz. 30 min". */
+export function hoursPhrase(totalMin: number): string {
+  const hours = Math.floor(totalMin / 60);
+  const minutes = totalMin % 60;
+  if (minutes !== 0) return hours === 0 ? `${minutes} min` : `${hours} godz. ${minutes} min`;
+  const lastTwo = hours % 100;
+  const last = hours % 10;
+  if (hours === 1) return '1 godzinę';
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return `${hours} godziny`;
+  return `${hours} godzin`;
+}
+
+/** „Termin zmienisz albo odwołasz online do: niedz. 13 grudnia, 14:00. Później zadzwoń." */
+export function changeDeadlineLine(deadline: string, way: ContactWay): string {
+  const later = LATER[way];
+  return `Termin zmienisz albo odwołasz online do: ${deadline}. Później ${later}.`;
+}
+
+/**
+ * Wizyta bliżej niż termin samodzielnej zmiany (`freeCancelMin` salonu):
+ * „To wizyta na najbliższe 24 godziny — online nie da się jej już zmienić ani
+ * odwołać. W razie czego zadzwoń."
+ */
+export function lastMinuteLine(freeCancelMin: number, way: ContactWay): string {
+  return `To wizyta na najbliższe ${hoursPhrase(freeCancelMin)} — online nie da się jej już zmienić ani odwołać. W razie czego ${LATER[way]}.`;
+}
+
+/** Podpowiedź pod polem „Wiadomość dla salonu"; `example` to zdanie z konfiguracji salonu. */
+export function noteHint(way: ContactWay, example: string | null): string {
+  const health =
+    way === 'phone'
+      ? 'O alergiach i zdrowiu nie pisz tutaj — zadzwoń przed wizytą albo powiedz nam w salonie.'
+      : way === 'message'
+        ? 'O alergiach i zdrowiu nie pisz tutaj — napisz do nas przed wizytą albo powiedz nam w salonie.'
+        : 'O alergiach i zdrowiu nie pisz tutaj — powiedz nam o nich w salonie.';
+  return example ? `${example} ${health}` : health;
+}
 
 const MS_PER_MINUTE = 60_000;
 

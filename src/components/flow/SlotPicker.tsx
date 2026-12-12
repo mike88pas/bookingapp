@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { addDays } from '@bookingapp/booking-core';
 import type { Model } from '@bookingapp/shared-types';
-import { contactChannels } from '@/lib/contact';
+import { contactChannels, contactWay } from '@/lib/contact';
 import { formatDuration, variantDurationMin } from '@/lib/services';
 import {
   firstAvailableDay,
@@ -71,6 +71,8 @@ export interface PickedSlot {
   startMin: number;
   /** Czas wizyty bez buforu po wizycie. */
   durationMin: number;
+  /** Chwila bieżąca kalendarza (ms od epoki) — do porównań z terminami. */
+  now: number;
 }
 
 interface SlotPickerProps {
@@ -85,7 +87,7 @@ interface SlotPickerProps {
   /** Zapisuje wybór w adresie (zastępując wpis historii). */
   onChoose: (date: Model.DateString | null, startMin: number | null) => void;
   /** Komunikat po konflikcie terminu przy wysyłce; dostaje fokus po wejściu. */
-  notice?: string | null;
+  notice?: ReactNode;
   /** Treść nad paskiem dni, np. „Obecny termin: …" przy zmianie terminu. */
   intro?: ReactNode;
   /** Zmiana terminu: id wizyty, której własna zajętość nie blokuje godzin. */
@@ -130,7 +132,7 @@ export function SlotPicker({
   const [weekOverride, setWeekOverride] = useState<string | null>(null);
 
   // Po konflikcie terminu fokus idzie na komunikat.
-  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (notice) noticeRef.current?.focus();
   }, [notice]);
@@ -212,7 +214,7 @@ export function SlotPicker({
     );
 
   const noticeBox = notice ? (
-    <p
+    <div
       ref={noticeRef}
       tabIndex={-1}
       role="alert"
@@ -220,7 +222,7 @@ export function SlotPicker({
       data-testid="slot-notice"
     >
       {notice}
-    </p>
+    </div>
   ) : null;
 
   if (!usable || week === null || visibleWeek === null) {
@@ -271,7 +273,9 @@ export function SlotPicker({
 
       {showZoneNote && (
         <p className="mt-3 type-support text-muted" data-testid="zone-note">
-          Godziny podajemy według czasu salonu.
+          {tenant.timezone === 'Europe/Warsaw'
+            ? 'Godziny według czasu w Polsce.'
+            : 'Godziny podajemy według czasu salonu.'}
         </p>
       )}
 
@@ -302,7 +306,7 @@ export function SlotPicker({
             </h2>
             <p className="mt-1 type-body type-numeric text-muted">
               {/* „1 godz." kończy się kropką skrótu — drugiej nie dokładamy. */}
-              Wizyta potrwa {formatDuration(durationMin).replace(/\.$/, '')}.
+              Wizyta potrwa około {formatDuration(durationMin).replace(/\.$/, '')}.
             </p>
             {slotTaken && (
               <p
@@ -330,7 +334,9 @@ export function SlotPicker({
             title="Nie mamy teraz wolnych terminów online"
             headingId="termin-godziny"
           >
-            Napisz albo zadzwoń — poszukamy terminu razem.
+            {contactWay(tenant.contact) === 'phone'
+              ? 'Napisz albo zadzwoń — poszukamy terminu razem.'
+              : 'Napisz do nas — poszukamy terminu razem.'}
           </ContactNotice>
         ) : (
           <div role="status" className="rounded-card border border-line bg-soft p-card">
@@ -353,7 +359,7 @@ export function SlotPicker({
               </>
             )}
             {nearest.status === 'searching' && (
-              <p className="mt-1 type-support text-muted">Szukam najbliższego terminu…</p>
+              <p className="mt-1 type-support text-muted">Szukamy najbliższego terminu…</p>
             )}
             {nearest.status === 'error' && (
               <button type="button" onClick={calendar.retry} className={`${secondaryButton} mt-4`}>
@@ -366,7 +372,12 @@ export function SlotPicker({
 
       {selectedDay !== null && selectedStartMin !== null && (
         <BottomBar label={barLabel}>
-          {bar({ date: selectedDay.date, startMin: selectedStartMin, durationMin })}
+          {bar({
+            date: selectedDay.date,
+            startMin: selectedStartMin,
+            durationMin,
+            now: calendar.now,
+          })}
         </BottomBar>
       )}
     </div>

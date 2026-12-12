@@ -19,7 +19,7 @@ import { useStepNavigation } from './useStepNavigation';
 const SEPARATOR = ' · ';
 
 /**
- * Krok „Wybierz wariant" — jedyne miejsce z tabelą wariantów. Czas i cena
+ * Krok „Wybierz opcję" — jedyne miejsce z tabelą wariantów. Czas i cena
  * w 16 px, cena zawsze podana (kwota albo „cena ustalana w salonie").
  */
 export function VariantStep({ service, steps, selection, choice }: StepScreenProps) {
@@ -36,7 +36,7 @@ export function VariantStep({ service, steps, selection, choice }: StepScreenPro
       context={service.name}
     >
       <ChoiceList
-        label="Warianty usługi"
+        label="Opcje usługi"
         items={variants.map((variant) => ({
           key: variant.id,
           href: nav.nextHref(withVariant(choice, variant.id)),

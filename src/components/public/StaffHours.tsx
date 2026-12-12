@@ -35,7 +35,7 @@ export function StaffHours({ tenant, person, showName = false }: StaffHoursProps
       )}
       {loading ? (
         <p role="status" className="type-support text-muted">
-          Wczytuję godziny…
+          Wczytujemy godziny…
         </p>
       ) : error ? (
         <p role="alert" className="type-support text-danger">

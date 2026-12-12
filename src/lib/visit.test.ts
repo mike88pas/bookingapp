@@ -2,11 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { Model } from '@bookingapp/shared-types';
 import {
   MANAGE_MESSAGES,
+  RESCHEDULE_LOSES_CANCEL,
+  actionFailureNotice,
   blockedNote,
   bookedToManaged,
   cancelQuestion,
   interpretManageFailure,
+  isClosedPhase,
   isManageRetryable,
+  linkNote,
+  losesFreeCancel,
   readBookedState,
   readManageDetails,
   visitPhase,
@@ -31,6 +36,9 @@ const response: Model.CreateBookingResponse = {
   freeCancelUntilMs: Date.UTC(2026, 11, 14, 9, 30),
   preVisitNote: null,
 };
+
+const interpret = (failure: unknown, hasPhone = true) =>
+  interpretManageFailure(failure, { hasPhone });
 
 const error = (details: unknown, code = 'functions/failed-precondition') => ({ code, details });
 
@@ -103,7 +111,7 @@ describe('stan i teksty wizyty', () => {
     expect(visitPhase({ status: 'confirmed', timing: 'in_progress' })).toBe('in_progress');
     expect(visitPhase({ status: 'confirmed', timing: 'past' })).toBe('past');
     expect(visitPhase({ status: 'completed', timing: 'past' })).toBe('past');
-    expect(visitPhase({ status: 'no_show', timing: 'past' })).toBe('past');
+    expect(visitPhase({ status: 'no_show', timing: 'past' })).toBe('missed');
     expect(visitPhase({ status: 'cancelled', timing: 'upcoming' })).toBe('cancelled');
     expect(visitPhase({ status: 'cancelled', timing: 'past' })).toBe('cancelled');
   });
@@ -135,13 +143,21 @@ describe('stan i teksty wizyty', () => {
   });
 
   it('notatka, gdy samodzielna zmiana nie jest już możliwa', () => {
-    expect(blockedNote('free_cancel_deadline_passed', 'pon. 14 grudnia, 10:30')).toContain(
-      'do: pon. 14 grudnia, 10:30'
+    expect(blockedNote('free_cancel_deadline_passed', 'wt. 15 grudnia, 17:00', 'phone')).toBe(
+      'Online można było zmienić albo odwołać wizytę do: wt. 15 grudnia, 17:00. Jeśli coś Ci wypadło, daj nam znać — zadzwoń albo napisz.'
     );
-    expect(blockedNote('visit_started', '')).toContain('już się zaczęła');
-    expect(blockedNote('already_cancelled', '')).toBeNull();
-    expect(blockedNote('visit_closed', '')).toBeNull();
-    expect(blockedNote(null, '')).toBeNull();
+    // Salon bez telefonu nigdy nie słyszy „zadzwoń".
+    expect(blockedNote('free_cancel_deadline_passed', 'wt. 15 grudnia, 17:00', 'message')).toBe(
+      'Online można było zmienić albo odwołać wizytę do: wt. 15 grudnia, 17:00. Jeśli coś Ci wypadło, daj nam znać — napisz do nas.'
+    );
+    expect(blockedNote('free_cancel_deadline_passed', 'wt. 15 grudnia, 17:00', 'none')).toBe(
+      'Online można było zmienić albo odwołać wizytę do: wt. 15 grudnia, 17:00. Jeśli coś Ci wypadło, daj nam znać.'
+    );
+    expect(blockedNote('free_cancel_deadline_passed', 'x', 'phone')).not.toMatch(/bezpłatn/i);
+    expect(blockedNote('visit_started', '', 'phone')).toContain('już się zaczęła');
+    expect(blockedNote('already_cancelled', '', 'phone')).toBeNull();
+    expect(blockedNote('visit_closed', '', 'phone')).toBeNull();
+    expect(blockedNote(null, '', 'phone')).toBeNull();
   });
 });
 
@@ -157,11 +173,11 @@ describe('błędy funkcji zarządzania', () => {
 
   it('zły token, brak wizyty i uszkodzony link wyglądają tak samo', () => {
     expect(
-      interpretManageFailure(error({ code: 'booking_not_found' }, 'functions/not-found'))
+      interpret(error({ code: 'booking_not_found' }, 'functions/not-found'))
     ).toEqual({ kind: 'not_found' });
     for (const field of ['manageToken', 'bookingId', 'tenantId', 'request']) {
       expect(
-        interpretManageFailure(
+        interpret(
           error({ code: 'validation', field, issue: 'invalid' }, 'functions/invalid-argument')
         )
       ).toEqual({ kind: 'not_found' });
@@ -170,19 +186,19 @@ describe('błędy funkcji zarządzania', () => {
 
   it('nowy termin niedostępny: komunikat jak przy rezerwacji', () => {
     expect(
-      interpretManageFailure(error({ code: 'slot_unavailable', reason: 'collision' }))
+      interpret(error({ code: 'slot_unavailable', reason: 'collision' }))
     ).toEqual({ kind: 'slot', notice: 'collision' });
-    expect(interpretManageFailure(error({ code: 'slot_unavailable', reason: 'too_soon' }))).toEqual(
+    expect(interpret(error({ code: 'slot_unavailable', reason: 'too_soon' }))).toEqual(
       { kind: 'slot', notice: 'gone' }
     );
     expect(
-      interpretManageFailure(error({ code: 'validation', field: 'startMin', issue: 'invalid' }))
+      interpret(error({ code: 'validation', field: 'startMin', issue: 'invalid' }))
     ).toEqual({ kind: 'slot', notice: 'gone' });
   });
 
   it('zmiana już niedozwolona, usługa nie do rezerwacji, limit zapytań', () => {
     expect(
-      interpretManageFailure(
+      interpret(
         error({
           code: 'change_not_allowed',
           reason: 'free_cancel_deadline_passed',
@@ -191,26 +207,26 @@ describe('błędy funkcji zarządzania', () => {
       )
     ).toEqual({ kind: 'not_allowed', reason: 'free_cancel_deadline_passed' });
     expect(
-      interpretManageFailure(error({ code: 'service_not_bookable', reason: 'invalid_service' }))
+      interpret(error({ code: 'service_not_bookable', reason: 'invalid_service' }))
     ).toEqual({ kind: 'message', message: MANAGE_MESSAGES.serviceNotBookable, contact: true });
-    expect(interpretManageFailure(error({ code: 'too_many_attempts' }))).toEqual({
+    expect(interpret(error({ code: 'too_many_attempts' }))).toEqual({
       kind: 'message',
       message: MANAGE_MESSAGES.tooManyAttempts,
     });
   });
 
   it('brak sieci i try_again: ponowienie; brak funkcji: komunikat z kontaktem', () => {
-    expect(interpretManageFailure(new Error('Failed to fetch'))).toEqual({
+    expect(interpret(new Error('Failed to fetch'))).toEqual({
       kind: 'message',
       message: MANAGE_MESSAGES.network,
       retry: true,
     });
-    expect(interpretManageFailure(error({ code: 'try_again' }, 'functions/aborted'))).toEqual({
+    expect(interpret(error({ code: 'try_again' }, 'functions/aborted'))).toEqual({
       kind: 'message',
       message: MANAGE_MESSAGES.network,
       retry: true,
     });
-    expect(interpretManageFailure(error(undefined, 'functions/not-found'))).toEqual({
+    expect(interpret(error(undefined, 'functions/not-found'))).toEqual({
       kind: 'message',
       message: MANAGE_MESSAGES.unavailable,
       contact: true,
@@ -222,5 +238,78 @@ describe('błędy funkcji zarządzania', () => {
     );
     expect(isManageRetryable(error(undefined, 'functions/not-found'))).toBe(false);
     expect(isManageRetryable(error(undefined, 'functions/unimplemented'))).toBe(false);
+  });
+});
+
+describe('poprawki po przeglądzie części 3', () => {
+  it('brak funkcji: salon bez telefonu nie słyszy „zadzwoń"', () => {
+    expect(interpret(error(undefined, 'functions/not-found'), false)).toEqual({
+      kind: 'message',
+      message: 'Zarządzanie wizytą online jest chwilowo niedostępne — napisz do salonu.',
+      contact: true,
+    });
+    expect(MANAGE_MESSAGES.unavailable).toContain('zadzwoń lub napisz');
+  });
+
+  it('błąd bez kodu (internal, brak sieci) przy odwołaniu albo zmianie odsyła też do salonu', () => {
+    const failure = interpret(error(undefined, 'functions/internal'));
+    if (failure.kind !== 'message') throw new Error('oczekiwany komunikat');
+    expect(actionFailureNotice(failure)).toEqual({
+      message: MANAGE_MESSAGES.actionFailed,
+      contact: true,
+    });
+    expect(MANAGE_MESSAGES.actionFailed).toContain('skontaktuj się z salonem');
+  });
+
+  it('pozostałe komunikaty działań zostają bez zmian', () => {
+    expect(
+      actionFailureNotice({ kind: 'message', message: MANAGE_MESSAGES.tooManyAttempts })
+    ).toEqual({ message: MANAGE_MESSAGES.tooManyAttempts, contact: false });
+    expect(
+      actionFailureNotice({
+        kind: 'message',
+        message: MANAGE_MESSAGES.serviceNotBookable,
+        contact: true,
+      })
+    ).toEqual({ message: MANAGE_MESSAGES.serviceNotBookable, contact: true });
+  });
+
+  it('komunikat wczytywania jest krótki', () => {
+    expect(MANAGE_MESSAGES.network).toBe('Sprawdź połączenie i spróbuj ponownie.');
+  });
+
+  it('ostrzeżenie przy zmianie na termin po terminie bezpłatnego odwołania', () => {
+    const now = Date.UTC(2026, 11, 12, 19, 0);
+    expect(losesFreeCancel(now - 1, now)).toBe(true);
+    expect(losesFreeCancel(now, now)).toBe(true);
+    expect(losesFreeCancel(now + 1, now)).toBe(false);
+    // Salon bez terminu odwołania: nie ma czego ostrzegać.
+    expect(losesFreeCancel(null, now)).toBe(false);
+    expect(RESCHEDULE_LOSES_CANCEL).toBe(
+      'Po przeniesieniu na ten termin nie odwołasz już wizyty online.'
+    );
+  });
+});
+
+describe('uwagi do tekstów (Stylistka QA)', () => {
+  it('nieprzyjście nie jest „wizytą, która się odbyła"', () => {
+    expect(visitTexts('missed', false).heading).toBe('Ten termin już minął');
+    expect(visitTexts('past', false).heading).toBe('Ta wizyta już się odbyła');
+  });
+
+  it('stany końcowe: odwołana, odbyła się, nieprzyjście', () => {
+    expect(['cancelled', 'past', 'missed'].every((p) => isClosedPhase(p as never))).toBe(true);
+    expect(isClosedPhase('scheduled')).toBe(false);
+    expect(isClosedPhase('in_progress')).toBe(false);
+  });
+
+  it('notatka o linku: potwierdzenie; bez obietnicy zmiany, gdy zmiana niemożliwa', () => {
+    expect(linkNote(true)).toBe(
+      'Zapisz ten link — to Twoje potwierdzenie. Z niego zmienisz albo odwołasz wizytę. SMS\u2011a z potwierdzeniem na razie nie wysyłamy.'
+    );
+    expect(linkNote(false)).toBe(
+      'Zapisz ten link — to Twoje potwierdzenie i jedyny sposób, żeby wrócić do szczegółów wizyty. SMS\u2011a z potwierdzeniem na razie nie wysyłamy.'
+    );
+    expect(linkNote(false)).not.toContain('zmienisz');
   });
 });

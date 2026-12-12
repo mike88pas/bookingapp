@@ -6,6 +6,7 @@ import {
   RETRY_DELAYS_MS,
   SUBMIT_MESSAGES,
   bookingSignature,
+  changeDeadlineLine,
   buildBookingRequest,
   clearBookingSession,
   dropIdempotencyKey,
@@ -13,12 +14,15 @@ import {
   formatInstantInZone,
   formatPhoneField,
   freeCancelUntilMs,
+  hoursPhrase,
   idempotencyKeyFor,
   interpretFailure,
   isFunctionMissing,
   isRetryable,
+  lastMinuteLine,
   loadDraft,
   newIdempotencyKey,
+  noteHint,
   polishPhoneE164,
   readErrorDetails,
   saveDraft,
@@ -126,7 +130,7 @@ describe('walidacja pól', () => {
     expect(errors).toEqual({
       name: 'Wpisz imię.',
       phone: 'Wpisz numer telefonu — 9 cyfr.',
-      consent: 'Zaznacz zgodę, żeby zarezerwować.',
+      consent: 'Zaznacz pole powyżej, żeby umówić wizytę.',
     });
     expect(firstErrorField(errors)).toBe('name');
     expect(firstErrorField({ consent: 'x', email: 'y' })).toBe('email');
@@ -134,7 +138,8 @@ describe('walidacja pól', () => {
 
   it('imię: wystarczą 2 znaki, spacje się nie liczą, limit 100', () => {
     expect(validateField('name', { ...valid, name: 'Al' })).toBeNull();
-    expect(validateField('name', { ...valid, name: ' A ' })).toBe(FORM_MESSAGES.name);
+    expect(validateField('name', { ...valid, name: ' A ' })).toBe('Wpisz co najmniej 2 litery.');
+    expect(validateField('name', { ...valid, name: '   ' })).toBe('Wpisz imię.');
     expect(validateField('name', { ...valid, name: 'a'.repeat(100) })).toBeNull();
     expect(validateField('name', { ...valid, name: 'a'.repeat(101) })).toBe(
       FORM_MESSAGES.nameTooLong
@@ -386,6 +391,14 @@ describe('błędy serwera', () => {
       message: 'Rezerwacja online jest chwilowo niedostępna — zadzwoń lub napisz do salonu.',
       contact: true,
     });
+    // Salon bez telefonu: bez „zadzwoń".
+    expect(
+      interpretFailure(serverError(undefined, 'functions/unimplemented'), { hasPhone: false })
+    ).toEqual({
+      kind: 'message',
+      message: 'Rezerwacja online jest chwilowo niedostępna — napisz do salonu.',
+      contact: true,
+    });
   });
 
   it('termin niedostępny: powrót na krok terminu; „ktoś był szybszy" tylko dla collision', () => {
@@ -418,6 +431,11 @@ describe('błędy serwera', () => {
     expect(at('clientName', 'too_short')).toEqual({
       kind: 'field',
       field: 'name',
+      message: FORM_MESSAGES.nameTooShort,
+    });
+    expect(at('clientName', 'required')).toEqual({
+      kind: 'field',
+      field: 'name',
       message: FORM_MESSAGES.name,
     });
     expect(at('clientName', 'too_long')).toEqual({
@@ -425,11 +443,13 @@ describe('błędy serwera', () => {
       field: 'name',
       message: FORM_MESSAGES.nameTooLong,
     });
+    // Numer odrzucony przez serwer przeszedł już walidację 9 cyfr w przeglądarce.
     expect(at('clientPhone')).toEqual({
       kind: 'field',
       field: 'phone',
-      message: FORM_MESSAGES.phone,
+      message: 'Sprawdź numer telefonu — nie udało się go przyjąć.',
     });
+    expect(FORM_MESSAGES.phone).toBe('Wpisz numer telefonu — 9 cyfr.');
     expect(at('clientEmail')).toEqual({
       kind: 'field',
       field: 'email',
@@ -605,5 +625,89 @@ describe('termin bezpłatnego odwołania', () => {
     expect(freeCancelUntilMs('2026-12-15', 630, 'Europe/Warsaw', -60)).toBeNull();
     expect(freeCancelUntilMs('2026-12-15', 630, 'Europe/Warsaw', Number.NaN)).toBeNull();
     expect(freeCancelUntilMs('2026-12-15', 630, 'Nie/Istnieje', 60)).toBeNull();
+  });
+});
+
+describe('teksty o terminie zmiany i odwołania (bez słowa „bezpłatnie")', () => {
+  it('linia z terminem: z telefonem „zadzwoń", bez telefonu „napisz do nas"', () => {
+    expect(changeDeadlineLine('niedz. 13 grudnia, 14:00', 'phone')).toBe(
+      'Termin zmienisz albo odwołasz online do: niedz. 13 grudnia, 14:00. Później zadzwoń.'
+    );
+    expect(changeDeadlineLine('niedz. 13 grudnia, 14:00', 'message')).toBe(
+      'Termin zmienisz albo odwołasz online do: niedz. 13 grudnia, 14:00. Później napisz do nas.'
+    );
+    expect(changeDeadlineLine('x', 'none')).toBe(
+      'Termin zmienisz albo odwołasz online do: x. Później daj nam znać w salonie.'
+    );
+  });
+
+  it('wizyta w oknie krótszym niż termin: liczba godzin z ustawień salonu', () => {
+    expect(lastMinuteLine(24 * 60, 'phone')).toBe(
+      'To wizyta na najbliższe 24 godziny — online nie da się jej już zmienić ani odwołać. W razie czego zadzwoń.'
+    );
+    expect(lastMinuteLine(12 * 60, 'message')).toBe(
+      'To wizyta na najbliższe 12 godzin — online nie da się jej już zmienić ani odwołać. W razie czego napisz do nas.'
+    );
+    expect(lastMinuteLine(48 * 60, 'none')).toContain('najbliższe 48 godzin —');
+  });
+
+  it('odmiana godzin', () => {
+    expect(hoursPhrase(60)).toBe('1 godzinę');
+    expect(hoursPhrase(2 * 60)).toBe('2 godziny');
+    expect(hoursPhrase(5 * 60)).toBe('5 godzin');
+    expect(hoursPhrase(12 * 60)).toBe('12 godzin');
+    expect(hoursPhrase(22 * 60)).toBe('22 godziny');
+    expect(hoursPhrase(24 * 60)).toBe('24 godziny');
+    expect(hoursPhrase(90)).toBe('1 godz. 30 min');
+    expect(hoursPhrase(45)).toBe('45 min');
+  });
+
+  it('żaden tekst nie mówi „zadzwoń", gdy salon nie ma telefonu, ani „bezpłatnie"', () => {
+    const texts = (['message', 'none'] as const).flatMap((way) => [
+      changeDeadlineLine('x', way),
+      lastMinuteLine(1440, way),
+      noteHint(way, 'Np. przykład.'),
+    ]);
+    for (const text of texts) expect(text).not.toMatch(/zadzwoń|telefon/i);
+    for (const text of [...texts, changeDeadlineLine('x', 'phone'), lastMinuteLine(1440, 'phone')]) {
+      expect(text).not.toMatch(/bezpłatn/i);
+    }
+  });
+
+  it('podpowiedź pod wiadomością dla salonu: przykład z konfiguracji salonu + zdanie o zdrowiu', () => {
+    expect(noteHint('phone', 'Np. przyniosę zdjęcie fryzury.')).toBe(
+      'Np. przyniosę zdjęcie fryzury. O alergiach i zdrowiu nie pisz tutaj — zadzwoń przed wizytą albo powiedz nam w salonie.'
+    );
+    expect(noteHint('message', 'Np. przyniosę zdjęcie fryzury.')).toBe(
+      'Np. przyniosę zdjęcie fryzury. O alergiach i zdrowiu nie pisz tutaj — napisz do nas przed wizytą albo powiedz nam w salonie.'
+    );
+    expect(noteHint('none', null)).toBe(
+      'O alergiach i zdrowiu nie pisz tutaj — powiedz nam o nich w salonie.'
+    );
+  });
+});
+
+describe('limit rezerwacji online salonu', () => {
+  const at = (details: unknown, hasPhone: boolean) =>
+    interpretFailure(serverError(details, 'functions/resource-exhausted'), { hasPhone });
+
+  it('too_many_attempts ze scope „salon": kontakt z salonem zamiast czekania', () => {
+    expect(at({ code: 'too_many_attempts', scope: 'salon' }, true)).toEqual({
+      kind: 'message',
+      message: 'Rezerwacja online jest w tej chwili niedostępna — zadzwoń do salonu.',
+      contact: true,
+    });
+    expect(at({ code: 'too_many_attempts', scope: 'salon' }, false)).toEqual({
+      kind: 'message',
+      message: 'Rezerwacja online jest w tej chwili niedostępna — napisz do salonu.',
+      contact: true,
+    });
+  });
+
+  it('bez scope: „Spróbuj ponownie za kilka minut."', () => {
+    expect(at({ code: 'too_many_attempts' }, true)).toEqual({
+      kind: 'message',
+      message: 'Spróbuj ponownie za kilka minut.',
+    });
   });
 });
