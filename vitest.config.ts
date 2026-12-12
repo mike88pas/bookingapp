@@ -34,6 +34,26 @@ const rulesProject = process.env.FIRESTORE_EMULATOR_HOST
     ]
   : [];
 
+// Testy funkcji wobec emulatora Firestore (functions/test) — ta sama zasada:
+// projekt istnieje tylko pod emulatorem. Uruchamianie: `npm run test:functions`.
+const functionsEmulatorProject = process.env.FIRESTORE_EMULATOR_HOST
+  ? [
+      {
+        resolve: { alias },
+        test: {
+          name: 'functions-emulator',
+          environment: 'node',
+          include: ['functions/test/**/*.test.ts'],
+          exclude,
+          // Jeden emulator i jedna baza: pliki po kolei.
+          fileParallelism: false,
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
+        },
+      },
+    ]
+  : [];
+
 export default defineConfig({
   test: {
     // Jeden przebieg `vitest` obejmuje wszystkie workspaces jako osobne projekty.
@@ -68,6 +88,7 @@ export default defineConfig({
         },
       },
       ...rulesProject,
+      ...functionsEmulatorProject,
     ],
   },
 });

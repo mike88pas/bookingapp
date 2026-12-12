@@ -11,18 +11,23 @@
  * musi odpowiadać emulator; inaczej skrypt kończy się błędem przed
  * zainicjowaniem Admin SDK.
  *
- * Idempotentny: usuwa poddrzewa obu salonów i zapisuje je od nowa jedną
- * paczką; konta w emulatorze Auth mają stałe UID. Daty przykładowych wizyt
+ * Idempotentny: usuwa poddrzewa wszystkich salonów seeda i zapisuje je od nowa
+ * jedną paczką; konta w emulatorze Auth mają stałe UID. Daty przykładowych wizyt
  * liczone są względem dnia uruchomienia (w strefie salonu).
  */
-import { createHash } from 'node:crypto';
 import { deleteApp, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+// Ta sama funkcja i ten sam stały klucz testowy, których używa `createBooking`
+// w emulatorze — karta klientki z seeda ma id, pod którym znajdzie ją serwer.
+import { clientIdFor, EMULATOR_HMAC_KEY } from '../../functions/src/booking/identifiers.ts';
 import {
   addDays,
   dateInZone,
   dayOfWeek,
+  hasErrors,
+  validateService,
+  validateWeeklyAvailability,
   zonedToInstant,
 } from '../../packages/booking-core/src/index.ts';
 import { paths, SLOT_STEP_MIN } from '../../packages/shared-types/src/model/index.ts';
@@ -39,7 +44,7 @@ import type {
   TimeBlock,
   WeeklyAvailability,
 } from '../../packages/shared-types/src/model/index.ts';
-import { SALONS } from './seed-data.ts';
+import { EMULATOR_TEST_SALONS, SALONS } from './seed-data.ts';
 import type { SeedBooking, SeedSalon } from './seed-data.ts';
 
 // ------------------------------------------------------------
@@ -129,15 +134,6 @@ function zonedTimestamp(date: DateString, minuteOfDay: number, timezone: string)
 // 3. Budowa dokumentów
 // ------------------------------------------------------------
 
-/**
- * Identyfikator klientki = skrót z telefonu w E.164.
- * TYMCZASOWO: SHA-256 (hex). Docelowy algorytm ustala funkcja rezerwacji
- * w `functions/` — po jej powstaniu seed ma liczyć id tak samo.
- */
-function clientIdFromPhone(phoneE164: string): string {
-  return createHash('sha256').update(phoneE164).digest('hex');
-}
-
 interface TenantDocs {
   /** ścieżka dokumentu → dane */
   docs: Map<string, object>;
@@ -186,13 +182,33 @@ function buildTenantDocs(salon: SeedSalon, now: Timestamp): TenantDocs {
         }
       }
     }
+    // Te same walidatory, przez które dokument przejdzie w transakcji rezerwacji.
+    const issues = validateService(service, { slotStepMin: salon.tenant.bookingLimits.slotStepMin });
+    if (hasErrors(issues)) {
+      fail(`${service.id}: ${issues.map((i) => `${i.path} ${i.code}`).join(', ')}`);
+    }
     docs.set(paths.service(tid, service.id), { ...service, updatedAt: now });
   }
   const serviceById = new Map(salon.services.map((s) => [s.id, s]));
 
+  // `consultationServiceId`: tylko przy usłudze „na zapytanie" i tylko na
+  // aktywną usługę `instant` tego samego salonu.
+  for (const service of salon.services) {
+    const targetId = service.consultationServiceId;
+    if (targetId === undefined) continue;
+    if (service.bookingMode !== 'request') {
+      fail(`${service.id}: consultationServiceId przy usłudze, która nie jest „na zapytanie"`);
+    }
+    const target = serviceById.get(targetId) ?? fail(`${service.id}: nieznana konsultacja ${targetId}`);
+    if (target.bookingMode !== 'instant' || !target.active) {
+      fail(`${service.id}: konsultacja ${targetId} nie jest rezerwowalna online`);
+    }
+  }
+
   for (const person of salon.staff) {
     docs.set(paths.staff(tid, person.id), person);
     const days = salon.weekly[person.id] ?? fail(`${person.id}: brak godzin pracy`);
+    if (hasErrors(validateWeeklyAvailability({ days }))) fail(`${person.id}: zepsute godziny pracy`);
     const weekly: WeeklyAvailability = { days, updatedAt: now };
     docs.set(paths.weeklyAvailability(tid, person.id), weekly);
   }
@@ -218,7 +234,7 @@ function buildTenantDocs(salon: SeedSalon, now: Timestamp): TenantDocs {
   const clients = new Map<string, Client>();
   for (const c of salon.clients) {
     clients.set(c.key, {
-      id: clientIdFromPhone(c.phone),
+      id: clientIdFor(tid, c.phone, EMULATOR_HMAC_KEY),
       name: c.name,
       phone: c.phone,
       ...(c.notes ? { notes: c.notes } : {}),
@@ -418,7 +434,10 @@ async function main(): Promise<void> {
 
   // Najpierw budujemy i sprawdzamy wszystko w pamięci — błąd danych nie
   // zostawia emulatora w stanie połowicznym.
-  const built = SALONS.map((salon) => ({ salon, ...buildTenantDocs(salon, now) }));
+  const built = [...SALONS, ...EMULATOR_TEST_SALONS].map((salon) => ({
+    salon,
+    ...buildTenantDocs(salon, now),
+  }));
 
   // --- Auth: konta ze stałym UID i custom claims ---
   for (const { salon } of built) {
@@ -445,7 +464,7 @@ async function main(): Promise<void> {
     }
   }
 
-  // --- Firestore: czyścimy poddrzewa obu salonów, potem jedna paczka ---
+  // --- Firestore: czyścimy poddrzewa salonów seeda, potem jedna paczka ---
   for (const { salon } of built) {
     await db.recursiveDelete(db.doc(paths.tenant(salon.tenant.id)));
   }

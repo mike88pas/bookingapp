@@ -79,5 +79,12 @@ export interface Service {
   bufferAfterMin: number;
   /** Informacja przed wizytą, np. „analiza kolorystyczna bez makijażu". */
   preVisitNote?: string;
+  /**
+   * Tylko dla `bookingMode: 'request'`: id usługi-konsultacji (`instant`, ten
+   * sam salon), którą klientka może umówić zamiast usługi „na zapytanie".
+   * Brak = głównym działaniem na ekranie usługi jest kontakt z salonem.
+   * Pole wyłącznie do nawigacji w aplikacji — serwer rezerwacji go nie czyta.
+   */
+  consultationServiceId?: string;
   updatedAt: FirestoreTimestamp;
 }

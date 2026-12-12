@@ -178,6 +178,8 @@ interface ServiceInput {
   bookingMode?: 'instant' | 'request';
   bufferAfterMin?: number;
   preVisitNote?: string;
+  /** Tylko przy `request`: usługa-konsultacja, którą klientka umawia zamiast tej. */
+  consultationServiceId?: string;
 }
 
 /** Nadaje kolejność w kategorii i pola wspólne. */
@@ -198,11 +200,15 @@ function inCategory(
     variants: input.variants,
     bufferAfterMin: input.bufferAfterMin ?? 0,
     ...(input.preVisitNote ? { preVisitNote: input.preVisitNote } : {}),
+    ...(input.consultationServiceId
+      ? { consultationServiceId: input.consultationServiceId }
+      : {}),
   }));
 }
 
-const REQUEST_NOTE =
-  'Termin i czas ustalamy indywidualnie. Umów konsultację albo napisz do nas.';
+// Usługi „na zapytanie": opis mówi tylko o usłudze. Zdanie o ustalaniu terminu
+// i przycisk „Umów konsultację" dokłada aplikacja na podstawie
+// `consultationServiceId` (bez niego głównym działaniem jest kontakt z salonem).
 
 // Wszystkie czasy poniżej: TYMCZASOWE, do potwierdzenia przez salon.
 const nouveServices: SeedService[] = [
@@ -271,9 +277,10 @@ const nouveServices: SeedService[] = [
     {
       id: 'korekta-koloru',
       name: 'Korekta koloru / dekoloryzacja',
-      description: `Zmiana lub naprawa koloru wymaga obejrzenia włosów. ${REQUEST_NOTE}`,
+      description: 'Zmiana lub naprawa koloru wymaga obejrzenia włosów.',
       bookingMode: 'request',
       variants: [],
+      consultationServiceId: 'konsultacja-koloru',
     },
     {
       id: 'konsultacja-koloru',
@@ -308,15 +315,20 @@ const nouveServices: SeedService[] = [
     {
       id: 'przedluzanie-zakladanie',
       name: 'Przedłużanie — zakładanie',
-      description: `Zakładanie pasm po wcześniejszej konsultacji. ${REQUEST_NOTE}`,
+      description: 'Zakładanie pasm po wcześniejszej konsultacji.',
       bookingMode: 'request',
       variants: [],
+      consultationServiceId: 'konsultacja-przedluzanie',
     },
     {
       id: 'przedluzanie-podciagniecie',
       name: 'Przedłużanie — podciągnięcie / zdjęcie',
-      description: `Podciągnięcie lub zdjęcie przedłużanych pasm. ${REQUEST_NOTE}`,
+      description: 'Podciągnięcie lub zdjęcie przedłużanych pasm.',
       bookingMode: 'request',
+      // Celowo BEZ `consultationServiceId`: to obsługa pasm już założonych,
+      // a „Konsultacja przed przedłużaniem" dotyczy doboru nowych. Czy salon
+      // chce tu konsultacji — do potwierdzenia (pytanie 10 w docs/model-uslug.md).
+      // Przy okazji jedyny w seedzie przypadek ekranu „na zapytanie" bez konsultacji.
       variants: [],
     },
   ]),
@@ -347,9 +359,10 @@ const nouveServices: SeedService[] = [
     {
       id: 'kapsula-garderoby',
       name: 'Kapsuła garderoby',
-      description: `Spójna garderoba dopasowana do Twojego stylu. ${REQUEST_NOTE}`,
+      description: 'Spójna garderoba dopasowana do Twojego stylu.',
       bookingMode: 'request',
       variants: [],
+      consultationServiceId: 'konsultacja-stylu',
     },
   ]),
   ...inCategory('metamorfozy', KINGA, [
@@ -362,9 +375,10 @@ const nouveServices: SeedService[] = [
     {
       id: 'metamorfoza-wizerunkowa',
       name: 'Metamorfoza wizerunkowa',
-      description: `Kompleksowa zmiana wizerunku. ${REQUEST_NOTE}`,
+      description: 'Kompleksowa zmiana wizerunku.',
       bookingMode: 'request',
       variants: [],
+      consultationServiceId: 'konsultacja-metamorfoza',
     },
   ]),
 ];
@@ -753,3 +767,116 @@ export const miloszMma: SeedSalon = {
 };
 
 export const SALONS: SeedSalon[] = [atelierNouve, miloszMma];
+
+// ------------------------------------------------------------
+// Salon testowy — WYŁĄCZNIE dane testowe, nie oferta żadnego salonu.
+//
+// Po co: krok „Do kogo?" i „Dowolna osoba" pojawiają się tylko przy usłudze,
+// którą wykonują co najmniej dwie osoby. W Atelier Nouvé Kinga i Aga nie mają
+// wspólnych usług, a dopisanie takiej usługi sfałszowałoby ofertę salonu.
+// Dlatego jest osobny, jawnie testowy salon `/b/salon-testowy`.
+//
+// Celowo poza `SALONS`: ta lista to salony rzeczywiste (sprawdza ją
+// packages/booking-core/src/seed.test.ts); salon testowy trafia tylko do
+// emulatora i nigdy nie może zostać załadowany na dev ani prod.
+// ------------------------------------------------------------
+
+const TEST_SALON = 'salon-testowy';
+const OSOBA_A = 'osoba-a';
+const OSOBA_B = 'osoba-b';
+
+/** Usługa testowa dla dwóch osób. */
+function sharedService(order: number, input: ServiceInput): SeedService {
+  return { ...inCategory('testowe', OSOBA_A, [input])[0], order, staffIds: [OSOBA_A, OSOBA_B] };
+}
+
+export const salonTestowy: SeedSalon = {
+  tenant: {
+    id: TEST_SALON,
+    slug: TEST_SALON,
+    displayName: 'Salon Testowy (emulator)',
+    tagline: 'Dane wyłącznie testowe',
+    timezone: DEFAULT_TIMEZONE,
+    locale: 'pl',
+    paymentMode: 'none',
+    theme: 'default',
+    domains: [],
+    bookingLimits: { ...DEFAULT_BOOKING_LIMITS },
+    contact: { phone: '', city: 'Emulator' },
+    active: true,
+  },
+  staff: [
+    { id: OSOBA_A, displayName: 'Osoba Testowa A', roleLabel: 'Rola testowa', order: 1, active: true },
+    { id: OSOBA_B, displayName: 'Osoba Testowa B', roleLabel: 'Rola testowa', order: 2, active: true },
+  ],
+  accounts: [
+    {
+      uid: 'seed-test-owner',
+      email: 'wlascicielka.test@example.com',
+      password: 'emulator-test-123',
+      displayName: 'Właścicielka salonu testowego',
+      role: 'owner',
+      staffId: OSOBA_A,
+    },
+  ],
+  categories: [{ id: 'testowe', name: 'Usługi testowe', order: 1, active: true }],
+  services: [
+    // Jeden wariant, dwie osoby: kroki usługa → osoba → termin → dane.
+    sharedService(1, {
+      id: 'usluga-dwie-osoby',
+      name: 'Usługa testowa dla dwóch osób',
+      description: 'Dane testowe: jedną usługę wykonują dwie osoby.',
+      variants: single([work(45)], 10000),
+    }),
+    // Dwa warianty i dwie osoby: pełne pięć kroków.
+    sharedService(2, {
+      id: 'usluga-warianty-dwie-osoby',
+      name: 'Usługa testowa z wariantami dla dwóch osób',
+      description: 'Dane testowe: dwa warianty i dwie osoby — pełne pięć kroków.',
+      variants: [
+        { id: 'krotki', label: 'Wariant krótki', segments: [work(30)], priceGr: 8000, priceType: 'fixed' },
+        { id: 'dlugi', label: 'Wariant długi', segments: [work(60)], priceGr: 15000, priceType: 'from' },
+      ],
+      preVisitNote: 'Informacja testowa przed wizytą.',
+    }),
+  ],
+  // Różne godziny, żeby „Dowolna osoba" miała więcej terminów niż każda z osobna:
+  // A pracuje 9:00–14:00, B 12:00–18:00 (pon.–pt.).
+  weekly: {
+    [OSOBA_A]: {
+      ...NO_DAYS,
+      mon: [{ startMin: h(9), endMin: h(14) }],
+      tue: [{ startMin: h(9), endMin: h(14) }],
+      wed: [{ startMin: h(9), endMin: h(14) }],
+      thu: [{ startMin: h(9), endMin: h(14) }],
+      fri: [{ startMin: h(9), endMin: h(14) }],
+    },
+    [OSOBA_B]: {
+      ...NO_DAYS,
+      mon: [{ startMin: h(12), endMin: h(18) }],
+      tue: [{ startMin: h(12), endMin: h(18) }],
+      wed: [{ startMin: h(12), endMin: h(18) }],
+      thu: [{ startMin: h(12), endMin: h(18) }],
+      fri: [{ startMin: h(12), endMin: h(18) }],
+    },
+  },
+  clients: [{ key: 't1', name: 'Testowa Grażyna', phone: '+48500000008', source: 'online' }],
+  bookings: [
+    {
+      // Osoba A zajęta 12:00–12:45: w tym czasie „dowolna" proponuje termin u B.
+      id: 'seed-test-01',
+      workdayOffset: 1,
+      staffId: OSOBA_A,
+      serviceId: 'usluga-dwie-osoby',
+      variantId: 'default',
+      startMin: h(12),
+      clientKey: 't1',
+      status: 'confirmed',
+      source: 'online',
+    },
+  ],
+  blocks: [],
+};
+
+/** Salony istniejące tylko w emulatorze (patrz komentarz wyżej). */
+export const EMULATOR_TEST_SALONS: SeedSalon[] = [salonTestowy];

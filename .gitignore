@@ -22,3 +22,6 @@ pglite-debug.log
 *.tsbuildinfo
 coverage
 .cache
+# Wartosci sekretow dla emulatora Functions - nigdy w repo
+functions/.secret.local
+.secret.local

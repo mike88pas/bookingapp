@@ -6,3 +6,5 @@ export * from './schedule';
 export * from './client';
 export * from './booking';
 export * from './paths';
+export * from './phone';
+export * from './createBooking';

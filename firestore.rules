@@ -89,7 +89,8 @@ service cloud.firestore {
     function validService(d, docId) {
       return d.keys().hasOnly([
           'id', 'name', 'description', 'categoryId', 'order', 'active', 'staffIds',
-          'bookingMode', 'variants', 'bufferAfterMin', 'preVisitNote', 'updatedAt'
+          'bookingMode', 'variants', 'bufferAfterMin', 'preVisitNote',
+          'consultationServiceId', 'updatedAt'
         ])
         && idMatches(d, docId)
         && requiredText(d, 'name', 120)
@@ -102,6 +103,10 @@ service cloud.firestore {
         && d.variants is list && d.variants.size() <= 20
         && d.bufferAfterMin is int && d.bufferAfterMin >= 0 && d.bufferAfterMin <= 1440
         && optionalText(d, 'preVisitNote', 1000)
+        // Id usługi-konsultacji dla usługi „na zapytanie". Reguły nie czytają
+        // dokumentów, więc istnienia tej usługi nie sprawdzają — aplikacja
+        // pokazuje konsultację tylko wtedy, gdy ją znajdzie.
+        && optionalText(d, 'consultationServiceId', 100)
         && optionalTimestamp(d, 'updatedAt');
     }
 

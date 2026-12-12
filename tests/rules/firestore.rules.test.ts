@@ -813,8 +813,24 @@ describe('lista dozwolonych pól w dokumentach publicznych', () => {
           ...serviceDoc,
           id: 'usl-nowa',
           preVisitNote: 'Przyjdź bez makijażu.',
+          consultationServiceId: 'usl-konsultacja',
           updatedAt: now(),
         }),
+    );
+  });
+
+  it('usługa: consultationServiceId wolno ustawić i usunąć', async () => {
+    const ref = owner().doc(paths.service(A, 'usl-1'));
+    await assertSucceeds(
+      ref.update({ bookingMode: 'request', consultationServiceId: 'usl-konsultacja' }),
+    );
+    await assertSucceeds(
+      ref.update({ consultationServiceId: firebase.firestore.FieldValue.delete() }),
+    );
+    // Pole należy do usługi: osoba z rolą `staff` i anonim nadal nie zmieniają usług.
+    await assertFails(self().doc(paths.service(A, 'usl-1')).update({ consultationServiceId: 'x' }));
+    await assertFails(
+      db('anonim').doc(paths.service(A, 'usl-1')).update({ consultationServiceId: 'x' }),
     );
   });
 
@@ -858,6 +874,8 @@ describe('limity rozmiaru w dokumentach publicznych', () => {
     await assertFails(ref.update({ categoryId: text(101) }));
     await assertSucceeds(ref.update({ bufferAfterMin: 1440 }));
     await assertFails(ref.update({ bufferAfterMin: 1441 }));
+    await assertSucceeds(ref.update({ consultationServiceId: text(100) }));
+    await assertFails(ref.update({ consultationServiceId: text(101) }));
   });
 
   it('kategoria: nazwa do 120 znaków, opis do 500', async () => {
@@ -907,6 +925,10 @@ describe('walidacja kształtu przy zapisach personelu', () => {
     await assertFails(ref.update({ bufferAfterMin: -15 }));
     await assertFails(ref.update({ bufferAfterMin: 7.5 }));
     await assertFails(ref.update({ id: 'inne-id' }));
+    await assertFails(ref.update({ consultationServiceId: 5 }));
+    await assertFails(ref.update({ consultationServiceId: null }));
+    await assertFails(ref.update({ consultationServiceId: ['usl-konsultacja'] }));
+    await assertFails(ref.update({ consultationServiceId: { id: 'usl-konsultacja' } }));
     await assertFails(d().doc(paths.service(A, 'usl-pusta')).set({ name: 'Tylko nazwa' }));
   });
 

@@ -1,0 +1,24 @@
+{
+  // Type check for the tests of functions: unit tests (src/**/*.test.ts, run
+  // by `npm test`) and emulator tests (test/, run by `npm run test:functions`).
+  // vitest lives in the repo root, hence "bundler" resolution here.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "paths": {
+      "@bookingapp/shared-types": ["../packages/shared-types/src/index.ts"],
+      "@bookingapp/booking-core": ["../packages/booking-core/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.test.ts", "test/**/*.ts"]
+}
