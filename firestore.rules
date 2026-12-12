@@ -117,6 +117,12 @@ service cloud.firestore {
         && d.active is bool;
     }
 
+    // Pola `Staff`, o których decyduje tylko właścicielka: przy edycji własnego
+    // profilu muszą pozostać takie, jak w zapisanym dokumencie.
+    function staffSelfEditKeepsOwnerFields(before, after) {
+      return !after.diff(before).affectedKeys().hasAny(['active', 'order']);
+    }
+
     // Dzień tygodnia: nieobecny albo lista najwyżej 12 przedziałów.
     function validDay(days, day) {
       return !(day in days) || (days[day] is list && days[day].size() <= 12);
@@ -183,7 +189,12 @@ service cloud.firestore {
       match /staff/{sid} {
         allow read: if true;
         allow create: if isOwnerOf(tid) && validStaff(request.resource.data, sid);
-        allow update: if isOwnerOrSelf(tid, sid) && validStaff(request.resource.data, sid);
+        // Właścicielka zmienia wszystkie pola. Osoba edytująca własny profil
+        // nie zmienia `active` ani `order`: nie reaktywuje się sama po
+        // dezaktywacji i nie przestawia kolejności na stronie salonu.
+        allow update: if validStaff(request.resource.data, sid)
+          && (isOwnerOf(tid)
+            || (isSelf(tid, sid) && staffSelfEditKeepsOwnerFields(resource.data, request.resource.data)));
         // Twarde usunięcie osierociłoby podkolekcje (grafik, dni). Z panelu
         // osobę się dezaktywuje (`active: false`); usuwa tylko serwer.
         allow delete: if false;

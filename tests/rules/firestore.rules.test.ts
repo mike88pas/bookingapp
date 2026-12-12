@@ -481,6 +481,24 @@ describe('rola owner: zarządzanie salonem', () => {
     await assertSucceeds(d().doc(paths.staff(A, SID)).update({ active: false }));
   });
 
+  it('zmienia active i order dowolnej osoby, także razem z polami opisowymi', async () => {
+    for (const sid of [SID, OTHER_SID]) {
+      const ref = d().doc(paths.staff(A, sid));
+      await assertSucceeds(ref.update({ active: false }));
+      await assertSucceeds(ref.update({ order: 9 }));
+      await assertSucceeds(ref.update({ active: true, order: 2, bio: 'Opis' }));
+    }
+  });
+
+  it('owner z własnym staffId zmienia active i order we własnym profilu', async () => {
+    const own = env
+      .authenticatedContext('uid-owner-a2', { tenantId: A, role: 'owner', staffId: OTHER_SID })
+      .firestore();
+    const ref = own.doc(paths.staff(A, OTHER_SID));
+    await assertSucceeds(ref.update({ active: false }));
+    await assertSucceeds(ref.update({ active: true, order: 3, displayName: 'Nowe Imię' }));
+  });
+
   it('nie usuwa twardo dokumentu personelu', async () => {
     await assertFails(d().doc(paths.staff(A, SID)).delete());
     await assertFails(d().doc(paths.staff(A, OTHER_SID)).delete());
@@ -542,6 +560,49 @@ describe('rola staff: tylko własny profil i grafik', () => {
     const ref = d().doc(paths.staff(A, SID));
     await assertSucceeds(ref.update({ bio: 'Mój opis', photoUrl: 'https://example.test/ja.jpg' }));
     await assertSucceeds(ref.update({ displayName: 'Nowe Imię', roleLabel: 'Koloryzacja' }));
+  });
+
+  it('własny profil: zmienia bio i displayName, także pełnym zapisem bez zmiany active i order', async () => {
+    const ref = d().doc(paths.staff(A, SID));
+    await assertSucceeds(ref.update({ bio: 'Mój opis' }));
+    await assertSucceeds(ref.update({ displayName: 'Nowe Imię' }));
+    await assertSucceeds(ref.update({ bio: 'Inny opis', displayName: 'Jeszcze Inne Imię' }));
+    // Te same wartości `active` i `order` co w bazie to nie jest zmiana.
+    await assertSucceeds(ref.update({ bio: 'Opis', active: staffDoc.active, order: staffDoc.order }));
+    await assertSucceeds(ref.set({ ...staffDoc, bio: 'Opis po pełnym zapisie' }));
+  });
+
+  it('własny profil: nie zmienia active', async () => {
+    const ref = d().doc(paths.staff(A, SID));
+    await assertFails(ref.update({ active: false }));
+    await assertFails(ref.update({ bio: 'Mój opis', active: false }));
+    await assertFails(ref.update({ displayName: 'Nowe Imię', active: false }));
+    await assertFails(ref.set({ ...staffDoc, bio: 'Mój opis', active: false }));
+  });
+
+  it('własny profil: nie zmienia order', async () => {
+    const ref = d().doc(paths.staff(A, SID));
+    await assertFails(ref.update({ order: 0 }));
+    await assertFails(ref.update({ bio: 'Mój opis', order: 0 }));
+    await assertFails(ref.update({ displayName: 'Nowe Imię', order: 0 }));
+    await assertFails(ref.update({ bio: 'Mój opis', active: false, order: 0 }));
+    await assertFails(ref.set({ ...staffDoc, bio: 'Mój opis', order: 0 }));
+  });
+
+  it('własny profil: osoba zdezaktywowana przez właścicielkę nie reaktywuje się sama', async () => {
+    await assertSucceeds(
+      db('personel A (owner)').doc(paths.staff(A, SID)).update({ active: false, order: 7 }),
+    );
+    const ref = d().doc(paths.staff(A, SID));
+    await assertFails(ref.update({ active: true }));
+    await assertFails(ref.update({ bio: 'Wracam', active: true }));
+    await assertFails(ref.update({ bio: 'Wracam', order: 1 }));
+    await assertFails(ref.set(staffDoc));
+    // Pola opisowe nadal wolno jej zmieniać; `active` i `order` zostają po staremu.
+    await assertSucceeds(ref.update({ bio: 'Opis', displayName: 'Nowe Imię' }));
+    const snap = await assertSucceeds(ref.get());
+    expect(snap.get('active')).toBe(false);
+    expect(snap.get('order')).toBe(7);
   });
 
   it('nie edytuje cudzego profilu', async () => {

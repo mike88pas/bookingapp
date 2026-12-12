@@ -51,31 +51,37 @@ Dane salonu (usługi, teksty, wygląd z ulotki, godziny): `docs/salon-atelier-no
 - React 19 + Vite 7 + TypeScript (strict) + Tailwind v4; react-router 7
 - Firebase: Firestore i Functions v2 w `europe-central2`, Auth (tylko personel; klientki rezerwują bez konta), Hosting
 - E-mail: Resend. SMS: SMSAPI.pl (F4). Stripe Connect: uśpiony
-- Workspaces npm: `./` (aplikacja), `packages/shared-types`, `functions`; dojdą `packages/booking-core` (F1) i `sites/nouve` (F3)
+- Workspaces npm: `./` (aplikacja), `packages/shared-types`; dojdą `packages/booking-core` (F1) i `sites/nouve` (F3). `functions` jest poza workspaces: ma własny `package-lock.json`, Node 24, bundlowanie esbuildem (`functions/build.mjs`), pakiety `packages/*` są wbudowywane w paczkę
 - Projekty Firebase: `bookingapp-dev` (domyślny), `bookingapp-prod`
 
 ## Komendy
 
 ```bash
-npm install            # wszystkie workspaces
+npm install            # aplikacja i packages/*
+npm run functions:install   # zależności functions (osobny lock)
 npm run dev            # Vite, port 5173
 npm run build          # tsc -b && vite build
+npm run lint && npm run typecheck && npm test   # bramki
+npm run test:rules     # testy reguł Firestore w emulatorze
 npm run emulators      # emulatory Firebase
+npm run seed:emulator  # dane obu salonów do emulatora (wymaga emulatorów Firestore i Auth)
+npm run dev:emulators  # Vite połączony z emulatorami
 npm run deploy:dev     # firebase deploy --project bookingapp-dev
-npm run deploy:prod    # firebase deploy --project bookingapp-prod
+npm run deploy:prod    # celowo zablokowane do F4
 ```
 
 ## Konwencje
 
 - Ceny w groszach (liczby całkowite). Czas w minutach od północy w strefie salonu; daty jako `YYYY-MM-DD`.
-- Typy tylko z `@bookingapp/shared-types`.
+- Typy tylko z `@bookingapp/shared-types`: nowy model pod przestrzenią nazw `Model` (`Model.Service`, `Model.paths`); typy płaskie z `legacy.ts` są przestarzałe.
 - Teksty dla klientek z polskimi znakami (UTF-8). Wyjątek: treść SMS bez znaków diakrytycznych (koszt). To zastępuje dawną regułę „ASCII w stringach".
 - Region `europe-central2` wszędzie.
 
-## Znane wady kodu zastanego (do usunięcia w F0–F1)
+## Znane wady i długi (stan po Sprincie 1)
 
-- `src/lib/slots.ts` nie wykrywa nakładania wizyt, używa strefy przeglądarki.
-- `src/lib/booking.ts` zapisuje rezerwację prosto z przeglądarki; brak ochrony przed podwójną rezerwacją.
-- `firestore.rules`: `sameTenant()` jest zawsze prawdziwe; tworzenie dostępności i usług prawdopodobnie odrzucane.
-- `src/pages/public/TenantPage.tsx` używa tylko pierwszej osoby (`trainers[0]`).
-- Brak testów i konfiguracji ESLint; Functions na Node 20.
+- Rezerwacja online jest wyłączona do czasu funkcji `createBooking` (F1); silnika terminów `packages/booking-core` jeszcze nie ma.
+- Reguły Firestore i nowa aplikacja nie są wdrożone; hosting dev i prod serwuje starą wersję z kwietnia. Reguły, aplikację i dane salonu wdraża się razem.
+- Stare funkcje (Stripe, Resend, Kalendarz Google) są wyłączone z eksportu w `functions/src/index.ts`; `calendar/auth.ts` nie nadaje się do włączenia w obecnej postaci.
+- Uśpiony kod w `src/` (potwierdzenie płatności, pakiety, vouchery, Kalendarz Google) nadal importuje stare typy.
+- `firestore.indexes.json` opisuje stary model; `firebase-functions` i `firebase-admin` czekają na aktualizację.
+- Na Windows testy uruchamiaj przez `npm test` (launcher `scripts/run-vitest.mjs`), nie bezpośrednio `npx vitest`.
