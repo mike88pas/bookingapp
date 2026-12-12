@@ -41,7 +41,11 @@ export interface SeedAccount {
   password: string;
   displayName: string;
   role: StaffRole;
-  staffId: string;
+  /**
+   * Id dokumentu `staff/{sid}` tej osoby. Brak = konto bez własnego profilu
+   * i grafiku: nie powstaje dla niego ani `staff`, ani `staffPrivate`.
+   */
+  staffId?: string;
 }
 
 export interface SeedClient {
@@ -418,8 +422,21 @@ export const atelierNouve: SeedSalon = {
       email: 'aga.nouve@example.com',
       password: 'emulator-aga-123',
       displayName: 'Aga (test)',
-      role: 'staff',
+      // Kinga i Aga są współwłaścicielkami — obie mają rolę `owner`.
+      role: 'owner',
       staffId: AGA,
+    },
+    {
+      // Konto WYŁĄCZNIE do testów roli `staff` w emulatorze. Celowo bez
+      // `staffId`: nie ma dokumentu `staff/{sid}`, więc nie pojawia się na
+      // stronie salonu ani przy wyborze osoby. Reguły pozwalają mu czytać
+      // rezerwacje, blokady i klientki oraz edytować opisowe pola karty
+      // klientki; usług, kategorii, profili i grafików nie zmienia.
+      uid: 'seed-nouve-staff-test',
+      email: 'personel.test@example.com',
+      password: 'emulator-personel-123',
+      displayName: 'Konto testowe roli staff',
+      role: 'staff',
     },
   ],
   categories: [

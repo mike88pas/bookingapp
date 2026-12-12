@@ -13,7 +13,10 @@ export interface ClientUpcomingBooking {
 /**
  * Karta klientki. Ścieżka: `tenants/{tid}/clients/{clientId}`,
  * gdzie `clientId` = skrót ze znormalizowanego telefonu (liczy serwer).
- * Czyta i edytuje wyłącznie personel własnego salonu; nigdy publicznie.
+ * Czyta wyłącznie personel własnego salonu; nigdy publicznie. Z przeglądarki
+ * personel zmienia tylko `name`, `email`, `notes`, `allergyNotes` (limity
+ * w regułach: 200 / 320 / 4000 / 4000 znaków) i `updatedAt` (czas serwera);
+ * pozostałe pola zapisuje serwer.
  */
 export interface Client {
   /** Identyfikator dokumentu. */
@@ -29,8 +32,16 @@ export interface Client {
    * Nie kopiować do rezerwacji, powiadomień, logów ani dokumentów dni.
    */
   allergyNotes?: string;
+  /**
+   * Licznik nieobecności. Zmienia WYŁĄCZNIE serwer; reguły Firestore
+   * odrzucają zapis tego pola z przeglądarki.
+   */
   noShowCount: number;
-  /** Blokada rezerwacji online dla tego numeru (ustawia personel). */
+  /**
+   * Blokada rezerwacji online dla tego numeru. Zapisuje WYŁĄCZNIE serwer:
+   * reguły Firestore odrzucają zmianę tego pola z przeglądarki. Personel
+   * włączy i wyłączy blokadę przez funkcję serwerową (panel, F2).
+   */
   onlineBookingBlocked: boolean;
   source: RecordSource;
   /**

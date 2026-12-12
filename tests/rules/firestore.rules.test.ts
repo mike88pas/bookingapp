@@ -24,6 +24,8 @@ const PROJECT_ID = 'demo-bookingapp-rules';
 const A = 'salon-a';
 const B = 'salon-b';
 const SID = 'osoba-1';
+/** Druga osoba w każdym salonie — „cudzy" profil i grafik dla konta z `staffId == SID`. */
+const OTHER_SID = 'osoba-2';
 const DATE = '2027-01-15';
 const CLIENT_ID = 'c0ffee';
 
@@ -31,7 +33,13 @@ let env: RulesTestEnvironment;
 
 // ---------- role ----------
 
-type Actor = 'anonim' | 'personel A (staff)' | 'personel A (owner)' | 'personel B';
+type Actor =
+  | 'anonim'
+  | 'personel A (staff)'
+  | 'personel A (owner)'
+  | 'personel B'
+  | 'personel A (staff bez staffId)'
+  | 'właścicielka B';
 
 function db(actor: Actor): Db {
   switch (actor) {
@@ -46,6 +54,13 @@ function db(actor: Actor): Db {
     case 'personel B':
       return env
         .authenticatedContext('uid-staff-b', { tenantId: B, role: 'staff', staffId: SID })
+        .firestore();
+    case 'personel A (staff bez staffId)':
+      return env.authenticatedContext('uid-staff-a2', { tenantId: A, role: 'staff' }).firestore();
+    case 'właścicielka B':
+      // To samo `staffId` co osoba w salonie A — nie może dawać praw w A.
+      return env
+        .authenticatedContext('uid-owner-b', { tenantId: B, role: 'owner', staffId: SID })
         .firestore();
   }
 }
@@ -117,6 +132,7 @@ const clientDoc = {
   phone: '+48000000000', // numer fikcyjny
   email: 'klientka@example.test',
   notes: 'notatka',
+  allergyNotes: 'notatka testowa o alergii',
   noShowCount: 0,
   onlineBookingBlocked: false,
   source: 'online',
@@ -200,6 +216,13 @@ async function seed(): Promise<void> {
         loginEmail: 'osoba@example.test',
       });
       batch.set(admin.doc(paths.staffSecret(tid, SID)), { googleRefreshToken: 'fikcyjny-token' });
+      batch.set(admin.doc(paths.staff(tid, OTHER_SID)), { ...staffDoc, displayName: 'Druga Osoba' });
+      batch.set(admin.doc(paths.weeklyAvailability(tid, OTHER_SID)), weeklyDoc);
+      batch.set(admin.doc(paths.exception(tid, OTHER_SID, DATE)), exceptionDoc);
+      batch.set(admin.doc(paths.staffPrivate(tid, OTHER_SID)), {
+        uid: null,
+        loginEmail: 'druga@example.test',
+      });
       batch.set(admin.doc(paths.booking(tid, 'rez-1')), {
         staffId: SID,
         date: DATE,
@@ -419,9 +442,18 @@ describe('claims', () => {
   });
 });
 
-describe.each(STAFF_OF_A)('edycja we własnym salonie: %s', (actor) => {
+const NEW_SID = 'osoba-3';
+const customException = {
+  date: '2027-02-10',
+  type: 'custom',
+  ranges: [{ startMin: 600, endMin: 840 }],
+};
+
+describe('rola owner: zarządzanie salonem', () => {
+  const d = () => db('personel A (owner)');
+
   it('tworzy, edytuje i usuwa usługę', async () => {
-    const ref = db(actor).doc(paths.service(A, 'usl-nowa'));
+    const ref = d().doc(paths.service(A, 'usl-nowa'));
     await assertSucceeds(ref.set({ ...serviceDoc, id: 'usl-nowa' }));
     await assertSucceeds(ref.update({ name: 'Nowa nazwa', bookingMode: 'request' }));
     await assertSucceeds(
@@ -431,35 +463,373 @@ describe.each(STAFF_OF_A)('edycja we własnym salonie: %s', (actor) => {
   });
 
   it('tworzy, edytuje i usuwa kategorię', async () => {
-    const ref = db(actor).doc(paths.category(A, 'kat-nowa'));
+    const ref = d().doc(paths.category(A, 'kat-nowa'));
     await assertSucceeds(ref.set(categoryDoc));
     await assertSucceeds(ref.update({ name: 'Pielęgnacja', order: 2 }));
     await assertSucceeds(ref.delete());
   });
 
-  it('tworzy i edytuje publiczny dokument personelu', async () => {
-    const ref = db(actor).doc(paths.staff(A, 'osoba-2'));
+  it('tworzy i edytuje publiczny dokument dowolnej osoby', async () => {
+    const ref = d().doc(paths.staff(A, NEW_SID));
     await assertSucceeds(ref.set(staffDoc));
-    await assertSucceeds(ref.update({ bio: 'Opis', active: false }));
+    await assertSucceeds(ref.update({ bio: 'Opis' }));
+    await assertSucceeds(d().doc(paths.staff(A, SID)).update({ roleLabel: 'Koloryzacja' }));
+    await assertSucceeds(d().doc(paths.staff(A, OTHER_SID)).update({ order: 5 }));
   });
 
-  it('tworzy i edytuje dostępność tygodniową', async () => {
-    const ref = db(actor).doc(paths.weeklyAvailability(A, 'osoba-2'));
+  it('dezaktywuje osobę przez active: false', async () => {
+    await assertSucceeds(d().doc(paths.staff(A, SID)).update({ active: false }));
+  });
+
+  it('nie usuwa twardo dokumentu personelu', async () => {
+    await assertFails(d().doc(paths.staff(A, SID)).delete());
+    await assertFails(d().doc(paths.staff(A, OTHER_SID)).delete());
+  });
+
+  it('tworzy, edytuje i usuwa dostępność tygodniową dowolnej osoby', async () => {
+    const ref = d().doc(paths.weeklyAvailability(A, NEW_SID));
     await assertSucceeds(ref.set(weeklyDoc));
+    await assertSucceeds(ref.delete());
     await assertSucceeds(
-      db(actor)
+      d()
         .doc(paths.weeklyAvailability(A, SID))
         .update({ 'days.tue': [{ startMin: 600, endMin: 960 }] }),
     );
+    await assertSucceeds(d().doc(paths.weeklyAvailability(A, OTHER_SID)).set(weeklyDoc));
   });
 
-  it('tworzy, edytuje i usuwa wyjątek', async () => {
-    const ref = db(actor).doc(paths.exception(A, SID, '2027-02-10'));
-    await assertSucceeds(ref.set({ date: '2027-02-10', type: 'closed' }));
+  it('tworzy, edytuje i usuwa wyjątek dowolnej osoby', async () => {
+    for (const sid of [SID, OTHER_SID]) {
+      const ref = d().doc(paths.exception(A, sid, '2027-02-10'));
+      await assertSucceeds(ref.set({ date: '2027-02-10', type: 'closed' }));
+      await assertSucceeds(ref.set(customException));
+      await assertSucceeds(ref.delete());
+    }
+  });
+
+  it('owner z własnym staffId edytuje także profil i grafik innej osoby', async () => {
+    // Układ z Atelier Nouvé: dwie współwłaścicielki, każda ze swoim staffId.
+    const own = env
+      .authenticatedContext('uid-owner-a2', { tenantId: A, role: 'owner', staffId: OTHER_SID })
+      .firestore();
+    await assertSucceeds(own.doc(paths.staff(A, SID)).update({ bio: 'Opis' }));
+    await assertSucceeds(own.doc(paths.weeklyAvailability(A, SID)).set(weeklyDoc));
+    await assertSucceeds(own.doc(paths.exception(A, SID, '2027-02-10')).set(customException));
+    await assertSucceeds(own.doc(paths.service(A, 'usl-1')).update({ name: 'Zmiana' }));
+    await assertFails(own.doc(paths.staff(A, OTHER_SID)).delete());
+  });
+});
+
+describe('rola staff: tylko własny profil i grafik', () => {
+  const d = () => db('personel A (staff)');
+
+  it('nie tworzy, nie edytuje ani nie usuwa usługi', async () => {
+    await assertFails(d().doc(paths.service(A, 'usl-nowa')).set({ ...serviceDoc, id: 'usl-nowa' }));
+    await assertFails(d().doc(paths.service(A, 'usl-1')).update({ name: 'Zmiana' }));
+    await assertFails(d().doc(paths.service(A, 'usl-1')).update({ active: false }));
+    await assertFails(d().doc(paths.service(A, 'usl-1')).set(serviceDoc));
+    await assertFails(d().doc(paths.service(A, 'usl-1')).delete());
+  });
+
+  it('nie tworzy, nie edytuje ani nie usuwa kategorii', async () => {
+    await assertFails(d().doc(paths.category(A, 'kat-nowa')).set(categoryDoc));
+    await assertFails(d().doc(paths.category(A, 'kat-1')).update({ name: 'Zmiana' }));
+    await assertFails(d().doc(paths.category(A, 'kat-1')).set(categoryDoc));
+    await assertFails(d().doc(paths.category(A, 'kat-1')).delete());
+  });
+
+  it('edytuje własny profil', async () => {
+    const ref = d().doc(paths.staff(A, SID));
+    await assertSucceeds(ref.update({ bio: 'Mój opis', photoUrl: 'https://example.test/ja.jpg' }));
+    await assertSucceeds(ref.update({ displayName: 'Nowe Imię', roleLabel: 'Koloryzacja' }));
+  });
+
+  it('nie edytuje cudzego profilu', async () => {
+    const ref = d().doc(paths.staff(A, OTHER_SID));
+    await assertFails(ref.update({ bio: 'Cudzy opis' }));
+    await assertFails(ref.update({ active: false }));
+    await assertFails(ref.set(staffDoc));
+  });
+
+  it('nie tworzy dokumentu personelu, także pod własnym staffId', async () => {
+    await assertFails(d().doc(paths.staff(A, NEW_SID)).set(staffDoc));
+    const bezProfilu = env
+      .authenticatedContext('uid-staff-a3', { tenantId: A, role: 'staff', staffId: NEW_SID })
+      .firestore();
+    await assertFails(bezProfilu.doc(paths.staff(A, NEW_SID)).set(staffDoc));
+  });
+
+  it('nie usuwa dokumentu personelu, także własnego', async () => {
+    await assertFails(d().doc(paths.staff(A, SID)).delete());
+    await assertFails(d().doc(paths.staff(A, OTHER_SID)).delete());
+  });
+
+  it('edytuje własną dostępność tygodniową', async () => {
+    const ref = d().doc(paths.weeklyAvailability(A, SID));
+    await assertSucceeds(ref.update({ 'days.tue': [{ startMin: 600, endMin: 960 }] }));
     await assertSucceeds(
-      ref.set({ date: '2027-02-10', type: 'custom', ranges: [{ startMin: 600, endMin: 840 }] }),
+      ref.set({ ...weeklyDoc, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }),
     );
     await assertSucceeds(ref.delete());
+    await assertSucceeds(ref.set(weeklyDoc));
+  });
+
+  it('tworzy, edytuje i usuwa własny wyjątek', async () => {
+    const ref = d().doc(paths.exception(A, SID, '2027-02-10'));
+    await assertSucceeds(ref.set({ date: '2027-02-10', type: 'closed' }));
+    await assertSucceeds(ref.set(customException));
+    await assertSucceeds(ref.delete());
+  });
+
+  it('nie edytuje cudzej dostępności tygodniowej', async () => {
+    const ref = d().doc(paths.weeklyAvailability(A, OTHER_SID));
+    await assertFails(ref.update({ 'days.tue': [{ startMin: 600, endMin: 960 }] }));
+    await assertFails(ref.set(weeklyDoc));
+    await assertFails(ref.delete());
+    await assertFails(d().doc(paths.weeklyAvailability(A, NEW_SID)).set(weeklyDoc));
+  });
+
+  it('nie tworzy, nie edytuje ani nie usuwa cudzego wyjątku', async () => {
+    await assertFails(d().doc(paths.exception(A, OTHER_SID, '2027-02-10')).set(customException));
+    await assertFails(d().doc(paths.exception(A, OTHER_SID, DATE)).update({ type: 'closed' }));
+    await assertFails(d().doc(paths.exception(A, OTHER_SID, DATE)).delete());
+  });
+
+  it('staff bez claimu staffId nie edytuje żadnego profilu ani grafiku', async () => {
+    const bez = db('personel A (staff bez staffId)');
+    for (const sid of [SID, OTHER_SID]) {
+      await assertFails(bez.doc(paths.staff(A, sid)).update({ bio: 'Opis' }));
+      await assertFails(bez.doc(paths.staff(A, sid)).delete());
+      await assertFails(bez.doc(paths.weeklyAvailability(A, sid)).set(weeklyDoc));
+      await assertFails(bez.doc(paths.weeklyAvailability(A, sid)).delete());
+      await assertFails(bez.doc(paths.exception(A, sid, '2027-02-10')).set(customException));
+      await assertFails(bez.doc(paths.exception(A, sid, DATE)).delete());
+    }
+    await assertFails(bez.doc(paths.staff(A, NEW_SID)).set(staffDoc));
+    await assertFails(bez.doc(paths.service(A, 'usl-1')).update({ name: 'Zmiana' }));
+  });
+
+  it('staff bez claimu staffId nadal czyta rezerwacje i edytuje kartę klientki', async () => {
+    const bez = db('personel A (staff bez staffId)');
+    await assertSucceeds(bez.doc(paths.booking(A, 'rez-1')).get());
+    await assertSucceeds(bez.doc(paths.client(A, CLIENT_ID)).update({ notes: 'notatka' }));
+  });
+
+  it.each(['personel B', 'właścicielka B'] as Actor[])(
+    '%s z tym samym staffId nie edytuje profilu ani grafiku w salonie A',
+    async (actor) => {
+      const obcy = db(actor);
+      await assertFails(obcy.doc(paths.staff(A, SID)).update({ bio: 'Opis' }));
+      await assertFails(obcy.doc(paths.staff(A, NEW_SID)).set(staffDoc));
+      await assertFails(obcy.doc(paths.weeklyAvailability(A, SID)).set(weeklyDoc));
+      await assertFails(obcy.doc(paths.exception(A, SID, '2027-02-10')).set(customException));
+      await assertFails(obcy.doc(paths.exception(A, SID, DATE)).delete());
+      await assertFails(obcy.doc(paths.service(A, 'usl-1')).update({ name: 'Zmiana' }));
+      await assertFails(obcy.doc(paths.category(A, 'kat-1')).delete());
+    },
+  );
+});
+
+describe('staffPrivate: właścicielka albo osoba, której dotyczy', () => {
+  it('owner czyta dokument każdej osoby i listuje kolekcję', async () => {
+    const d = db('personel A (owner)');
+    await assertSucceeds(d.doc(paths.staffPrivate(A, SID)).get());
+    await assertSucceeds(d.doc(paths.staffPrivate(A, OTHER_SID)).get());
+    const snap = await assertSucceeds(d.collection(`tenants/${A}/staffPrivate`).get());
+    expect(snap.size).toBe(2);
+  });
+
+  it('staff czyta własny dokument', async () => {
+    const snap = await assertSucceeds(
+      db('personel A (staff)').doc(paths.staffPrivate(A, SID)).get(),
+    );
+    expect(snap.exists).toBe(true);
+  });
+
+  it('staff nie czyta cudzego dokumentu ani nie listuje kolekcji', async () => {
+    const d = db('personel A (staff)');
+    await assertFails(d.doc(paths.staffPrivate(A, OTHER_SID)).get());
+    await assertFails(d.collection(`tenants/${A}/staffPrivate`).get());
+  });
+
+  it('staff bez claimu staffId nie czyta żadnego dokumentu', async () => {
+    const d = db('personel A (staff bez staffId)');
+    await assertFails(d.doc(paths.staffPrivate(A, SID)).get());
+    await assertFails(d.doc(paths.staffPrivate(A, OTHER_SID)).get());
+    await assertFails(d.collection(`tenants/${A}/staffPrivate`).get());
+  });
+
+  it.each(['personel B', 'właścicielka B'] as Actor[])(
+    '%s nie czyta staffPrivate salonu A mimo tego samego staffId',
+    async (actor) => {
+      await assertFails(db(actor).doc(paths.staffPrivate(A, SID)).get());
+      await assertFails(db(actor).collection(`tenants/${A}/staffPrivate`).get());
+    },
+  );
+
+  it.each(['personel A (owner)', 'personel A (staff)'] as Actor[])(
+    '%s nie zapisuje staffPrivate, także własnego',
+    async (actor) => {
+      await assertFails(db(actor).doc(paths.staffPrivate(A, SID)).update({ phone: '+48000000002' }));
+      await assertFails(db(actor).doc(paths.staffPrivate(A, SID)).delete());
+    },
+  );
+});
+
+describe('lista dozwolonych pól w dokumentach publicznych', () => {
+  const owner = () => db('personel A (owner)');
+  const self = () => db('personel A (staff)');
+  const now = () => firebase.firestore.FieldValue.serverTimestamp();
+
+  it('personel: odrzuca phone i inne pola spoza modelu', async () => {
+    for (const d of [owner(), self()]) {
+      const ref = d.doc(paths.staff(A, SID));
+      await assertFails(ref.update({ phone: '+48000000002' }));
+      await assertFails(ref.update({ bio: 'Opis', phone: '+48000000002' }));
+      await assertFails(ref.update({ email: 'osoba@example.test' }));
+      await assertFails(ref.update({ loginEmail: 'osoba@example.test' }));
+      await assertFails(ref.set({ ...staffDoc, phone: '+48000000002' }));
+      await assertFails(ref.update({ updatedAt: now() }));
+    }
+    await assertFails(
+      owner().doc(paths.staff(A, NEW_SID)).set({ ...staffDoc, phone: '+48000000002' }),
+    );
+  });
+
+  it('personel: przyjmuje komplet pól typu Staff', async () => {
+    await assertSucceeds(
+      owner()
+        .doc(paths.staff(A, NEW_SID))
+        .set({
+          ...staffDoc,
+          id: NEW_SID,
+          bio: 'Opis',
+          photoUrl: 'https://example.test/zdjecie.jpg',
+        }),
+    );
+  });
+
+  it('wyjątek: odrzuca reason i inne pola spoza modelu', async () => {
+    for (const d of [owner(), self()]) {
+      const ref = d.doc(paths.exception(A, SID, '2027-02-10'));
+      await assertFails(ref.set({ date: '2027-02-10', type: 'closed', reason: 'powód testowy' }));
+      await assertFails(ref.set({ ...customException, reason: 'powód testowy' }));
+      await assertFails(ref.set({ date: '2027-02-10', type: 'closed', note: 'x' }));
+      await assertFails(d.doc(paths.exception(A, SID, DATE)).update({ reason: 'powód testowy' }));
+    }
+  });
+
+  it('wyjątek: ranges, jeśli jest, musi być listą także przy closed', async () => {
+    const ref = owner().doc(paths.exception(A, SID, '2027-02-10'));
+    await assertFails(ref.set({ date: '2027-02-10', type: 'closed', ranges: 'cały dzień' }));
+    await assertSucceeds(ref.set({ date: '2027-02-10', type: 'closed', ranges: [] }));
+  });
+
+  it('dostępność tygodniowa: odrzuca pola spoza modelu, przyjmuje updatedAt', async () => {
+    for (const d of [owner(), self()]) {
+      const ref = d.doc(paths.weeklyAvailability(A, SID));
+      await assertFails(ref.set({ ...weeklyDoc, note: 'urlop' }));
+      await assertFails(ref.update({ reason: 'powód testowy' }));
+      await assertFails(ref.update({ updatedAt: 'wczoraj' }));
+      await assertSucceeds(ref.set({ ...weeklyDoc, updatedAt: now() }));
+    }
+  });
+
+  it('usługa: odrzuca pola spoza modelu', async () => {
+    const ref = owner().doc(paths.service(A, 'usl-1'));
+    await assertFails(ref.update({ durationMin: 60 }));
+    await assertFails(ref.update({ priceGr: 10000 }));
+    await assertFails(ref.update({ name: 'Zmiana', internalNote: 'x' }));
+    await assertFails(owner().doc(paths.service(A, 'usl-nowa')).set({ ...serviceDoc, tenantId: A }));
+    await assertFails(ref.update({ updatedAt: 'wczoraj' }));
+  });
+
+  it('usługa: przyjmuje komplet pól typu Service', async () => {
+    await assertSucceeds(
+      owner()
+        .doc(paths.service(A, 'usl-nowa'))
+        .set({
+          ...serviceDoc,
+          id: 'usl-nowa',
+          preVisitNote: 'Przyjdź bez makijażu.',
+          updatedAt: now(),
+        }),
+    );
+  });
+
+  it('kategoria: odrzuca pola spoza modelu, przyjmuje komplet pól typu', async () => {
+    const ref = owner().doc(paths.category(A, 'kat-1'));
+    await assertFails(ref.update({ color: '#fff' }));
+    await assertFails(ref.update({ updatedAt: now() }));
+    await assertFails(owner().doc(paths.category(A, 'kat-nowa')).set({ ...categoryDoc, icon: 'x' }));
+    await assertSucceeds(
+      owner()
+        .doc(paths.category(A, 'kat-nowa'))
+        .set({ ...categoryDoc, id: 'kat-nowa', description: 'Opis kategorii' }),
+    );
+  });
+});
+
+describe('limity rozmiaru w dokumentach publicznych', () => {
+  const owner = () => db('personel A (owner)');
+  const text = (n: number) => 'x'.repeat(n);
+  const variant = (i: number) => ({ ...serviceDoc.variants[0], id: `v${i}` });
+  const many = <T>(n: number, make: (i: number) => T): T[] =>
+    Array.from({ length: n }, (_, i) => make(i));
+  const range = (i: number) => ({ startMin: i * 30, endMin: i * 30 + 15 });
+
+  it('usługa: najwyżej 20 wariantów i 20 osób, nazwa do 120 znaków', async () => {
+    const ref = owner().doc(paths.service(A, 'usl-1'));
+    await assertSucceeds(ref.update({ variants: many(20, variant) }));
+    await assertFails(ref.update({ variants: many(21, variant) }));
+    await assertSucceeds(ref.update({ staffIds: many(20, (i) => `osoba-${i}`) }));
+    await assertFails(ref.update({ staffIds: many(21, (i) => `osoba-${i}`) }));
+    await assertSucceeds(ref.update({ name: text(120) }));
+    await assertFails(ref.update({ name: text(121) }));
+  });
+
+  it('usługa: limity opisu, informacji przed wizytą i bufora', async () => {
+    const ref = owner().doc(paths.service(A, 'usl-1'));
+    await assertSucceeds(ref.update({ description: text(2000) }));
+    await assertFails(ref.update({ description: text(2001) }));
+    await assertSucceeds(ref.update({ preVisitNote: text(1000) }));
+    await assertFails(ref.update({ preVisitNote: text(1001) }));
+    await assertFails(ref.update({ categoryId: text(101) }));
+    await assertSucceeds(ref.update({ bufferAfterMin: 1440 }));
+    await assertFails(ref.update({ bufferAfterMin: 1441 }));
+  });
+
+  it('kategoria: nazwa do 120 znaków, opis do 500', async () => {
+    const ref = owner().doc(paths.category(A, 'kat-1'));
+    await assertSucceeds(ref.update({ name: text(120) }));
+    await assertFails(ref.update({ name: text(121) }));
+    await assertSucceeds(ref.update({ description: text(500) }));
+    await assertFails(ref.update({ description: text(501) }));
+  });
+
+  it('personel: limity imienia, podpisu, opisu i adresu zdjęcia', async () => {
+    const ref = owner().doc(paths.staff(A, SID));
+    await assertSucceeds(ref.update({ displayName: text(120) }));
+    await assertFails(ref.update({ displayName: text(121) }));
+    await assertFails(ref.update({ roleLabel: text(121) }));
+    await assertSucceeds(ref.update({ bio: text(2000) }));
+    await assertFails(ref.update({ bio: text(2001) }));
+    await assertFails(ref.update({ photoUrl: text(2001) }));
+    await assertFails(ref.update({ bio: 5 }));
+  });
+
+  it('grafik: najwyżej 12 przedziałów na dzień i na wyjątek', async () => {
+    const weekly = owner().doc(paths.weeklyAvailability(A, SID));
+    await assertSucceeds(weekly.update({ 'days.mon': many(12, range) }));
+    await assertFails(weekly.update({ 'days.mon': many(13, range) }));
+    await assertFails(weekly.update({ 'days.sun': 'wolne' }));
+    const exception = owner().doc(paths.exception(A, SID, '2027-02-10'));
+    await assertSucceeds(
+      exception.set({ date: '2027-02-10', type: 'custom', ranges: many(12, range) }),
+    );
+    await assertFails(
+      exception.set({ date: '2027-02-10', type: 'custom', ranges: many(13, range) }),
+    );
   });
 });
 
@@ -522,6 +892,50 @@ describe('karta klientki', () => {
 
     it('usuwa pole opcjonalne (email)', async () => {
       await assertSucceeds(ref().update({ email: firebase.firestore.FieldValue.delete() }));
+    });
+
+    it('usuwa pole allergyNotes', async () => {
+      await assertSucceeds(ref().update({ allergyNotes: firebase.firestore.FieldValue.delete() }));
+      const snap = await ref().get();
+      expect(snap.data()).not.toHaveProperty('allergyNotes');
+      expect(snap.get('phone')).toBe(clientDoc.phone);
+    });
+
+    it('set z merge: dozwolone pola przechodzą, pola serwera nie', async () => {
+      await assertSucceeds(ref().set({ notes: 'scalona notatka' }, { merge: true }));
+      await assertSucceeds(
+        ref().set(
+          {
+            name: 'Nowe Imię',
+            email: 'nowy@example.test',
+            allergyNotes: 'notatka testowa',
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          },
+          { merge: true },
+        ),
+      );
+      const snap = await ref().get();
+      expect(snap.get('notes')).toBe('scalona notatka');
+      expect(snap.get('noShowCount')).toBe(0);
+
+      await assertFails(ref().set({ noShowCount: 5 }, { merge: true }));
+      await assertFails(ref().set({ onlineBookingBlocked: true }, { merge: true }));
+      await assertFails(ref().set({ notes: 'x', phone: '+48000000001' }, { merge: true }));
+      await assertFails(ref().set({ notes: 'x', upcomingBookings: [] }, { merge: true }));
+      await assertFails(ref().set({ notes: 'x', vip: true }, { merge: true }));
+    });
+
+    it('nie przekracza limitów rozmiaru pól', async () => {
+      const text = (n: number) => 'x'.repeat(n);
+      await assertSucceeds(ref().update({ name: text(200) }));
+      await assertFails(ref().update({ name: text(201) }));
+      await assertSucceeds(ref().update({ email: text(320) }));
+      await assertFails(ref().update({ email: text(321) }));
+      await assertSucceeds(ref().update({ notes: text(4000) }));
+      await assertFails(ref().update({ notes: text(4001) }));
+      await assertSucceeds(ref().update({ allergyNotes: text(4000) }));
+      await assertFails(ref().update({ allergyNotes: text(4001) }));
+      await assertFails(ref().set({ allergyNotes: text(4001) }, { merge: true }));
     });
 
     it('ustawia updatedAt wyłącznie na czas serwera', async () => {

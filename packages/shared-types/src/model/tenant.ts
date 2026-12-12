@@ -41,8 +41,16 @@ export interface TenantContact {
 }
 
 /**
- * Salon. Ścieżka: `tenants/{tid}`. Dokument PUBLICZNIE czytelny —
- * żadnych danych osobowych, sekretów ani identyfikatorów Stripe.
+ * Salon. Ścieżka: `tenants/{tid}`. Zapisuje wyłącznie serwer.
+ *
+ * UWAGA: dokument jest PUBLICZNIE czytelny i LISTOWALNY — każdy, także bez
+ * logowania, może pobrać całą kolekcję `tenants` (reguła `allow read: if true`,
+ * potrzebna do rozpoznania salonu po domenie). Dlatego nigdy nie może zawierać
+ * niczego prywatnego: adresów e-mail do powiadomień, prywatnych telefonów,
+ * identyfikatorów Stripe, kluczy ani ustawień integracji. Takie dane mają
+ * swoje miejsce w `staffPrivate` / `staffSecrets` albo w osobnej, zamkniętej
+ * regułami kolekcji. Każde nowe pole tutaj = pytanie „czy może to zobaczyć
+ * każdy?".
  */
 export interface Tenant {
   /** Identyfikator dokumentu. */

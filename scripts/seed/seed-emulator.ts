@@ -231,8 +231,13 @@ function buildTenantDocs(salon: SeedSalon, now: Timestamp): TenantDocs {
     docs.set(paths.weeklyAvailability(tid, person.id), weekly);
   }
 
-  const accountByStaff = new Map(salon.accounts.map((a) => [a.staffId, a]));
-  for (const account of salon.accounts) {
+  // Konto bez `staffId` (testowe konto roli `staff`) nie ma profilu ani
+  // dokumentu `staffPrivate` — istnieje tylko w emulatorze Auth.
+  const accountByStaff = new Map(
+    salon.accounts.flatMap((a) => (a.staffId ? [[a.staffId, a] as const] : [])),
+  );
+  for (const account of accountByStaff.values()) {
+    if (!account.staffId) continue;
     if (!staffById.has(account.staffId)) fail(`konto ${account.email}: nieznana osoba`);
     const priv: StaffPrivate = {
       id: account.staffId,
@@ -421,7 +426,7 @@ function buildTenantDocs(salon: SeedSalon, now: Timestamp): TenantDocs {
       categories: salon.categories.length,
       services: salon.services.length,
       staff: salon.staff.length,
-      staffPrivate: salon.accounts.length,
+      staffPrivate: accountByStaff.size,
       'staff/*/availability': salon.staff.length,
       'staff/*/days': dayEntries.size,
       bookings: salon.bookings.length,
@@ -468,7 +473,7 @@ async function main(): Promise<void> {
       const claims: StaffClaims = {
         tenantId: salon.tenant.id,
         role: account.role,
-        staffId: account.staffId,
+        ...(account.staffId ? { staffId: account.staffId } : {}),
       };
       await auth.setCustomUserClaims(account.uid, { ...claims });
     }

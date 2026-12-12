@@ -11,13 +11,23 @@ rules_version = '2';
 //    pisze wyłącznie serwer (Admin SDK omija reguły).
 //  - „Personel salonu" = konto z custom claims `tenantId == tid` i rolą
 //    `owner` albo `staff`. Reguły nie czytają żadnych dokumentów (brak `get()`).
-//  - Walidacja kształtu jest tu celowo podstawowa. Usługi, kategorie i grafik
-//    personel zapisuje bez udziału serwera, więc funkcje rezerwacji muszą
-//    walidować schematem to, co odczytają z bazy.
+//  - Role:
+//      owner — usługi, kategorie, profile i grafiki wszystkich osób, staffPrivate;
+//      staff — tylko własny profil i własny grafik (claim `staffId == sid`)
+//              oraz to, co wspólne dla personelu: odczyt rezerwacji, blokad
+//              i klientek, edycja opisowych pól karty klientki.
+//  - Dokumenty publicznie czytelne mają zamkniętą listę pól (`hasOnly`) według
+//    typów z packages/shared-types/src/model. Nowe pole w typie = dopisanie go
+//    tutaj i w teście. Dzięki temu do publicznego dokumentu nie trafi np.
+//    telefon osoby ani powód nieobecności.
+//  - Walidacja kształtu jest tu celowo podstawowa (typy pól najwyższego
+//    poziomu i limity rozmiaru). Zawartości `variants`, `segments` i `ranges`
+//    reguły nie sprawdzają — funkcje rezerwacji muszą walidować schematem to,
+//    co odczytają z bazy.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ---------- funkcje pomocnicze ----------
+    // ---------- role ----------
 
     function isStaffOf(tid) {
       // Brak claimu w tokenie = błąd wyrażenia = odmowa.
@@ -26,9 +36,34 @@ service cloud.firestore {
         && request.auth.token.role in ['owner', 'staff'];
     }
 
-    // Pole opcjonalne: nieobecne albo napis.
-    function optionalString(d, field) {
-      return !(field in d) || d[field] is string;
+    function isOwnerOf(tid) {
+      return request.auth != null
+        && request.auth.token.tenantId == tid
+        && request.auth.token.role == 'owner';
+    }
+
+    // Osoba z personelu salonu, której konto jest przypisane do `staff/{sid}`.
+    // Konto bez claimu `staffId` nie jest „sobą" dla żadnego dokumentu.
+    function isSelf(tid, sid) {
+      return isStaffOf(tid)
+        && 'staffId' in request.auth.token
+        && request.auth.token.staffId == sid;
+    }
+
+    function isOwnerOrSelf(tid, sid) {
+      return isOwnerOf(tid) || isSelf(tid, sid);
+    }
+
+    // ---------- walidacja ----------
+
+    // Napis wymagany: niepusty, najwyżej `max` znaków.
+    function requiredText(d, field, max) {
+      return d[field] is string && d[field].size() > 0 && d[field].size() <= max;
+    }
+
+    // Napis opcjonalny: nieobecny albo napis o długości najwyżej `max` znaków.
+    function optionalText(d, field, max) {
+      return !(field in d) || (d[field] is string && d[field].size() <= max);
     }
 
     // Pole `id` w dokumencie jest opcjonalne, ale jeśli jest, musi być id dokumentu.
@@ -36,96 +71,134 @@ service cloud.firestore {
       return !('id' in d) || d.id == docId;
     }
 
+    function optionalTimestamp(d, field) {
+      return !(field in d) || d[field] is timestamp;
+    }
+
+    // Typ `ServiceCategory`.
     function validCategory(d, docId) {
-      return idMatches(d, docId)
-        && d.name is string && d.name.size() > 0
+      return d.keys().hasOnly(['id', 'name', 'description', 'order', 'active'])
+        && idMatches(d, docId)
+        && requiredText(d, 'name', 120)
+        && optionalText(d, 'description', 500)
         && d.order is number
         && d.active is bool;
     }
 
+    // Typ `Service`.
     function validService(d, docId) {
-      return idMatches(d, docId)
-        && d.name is string && d.name.size() > 0
-        && d.categoryId is string
+      return d.keys().hasOnly([
+          'id', 'name', 'description', 'categoryId', 'order', 'active', 'staffIds',
+          'bookingMode', 'variants', 'bufferAfterMin', 'preVisitNote', 'updatedAt'
+        ])
+        && idMatches(d, docId)
+        && requiredText(d, 'name', 120)
+        && optionalText(d, 'description', 2000)
+        && d.categoryId is string && d.categoryId.size() <= 100
         && d.order is number
         && d.active is bool
-        && d.staffIds is list
+        && d.staffIds is list && d.staffIds.size() <= 20
         && d.bookingMode in ['instant', 'request']
-        && d.variants is list
-        && d.bufferAfterMin is int && d.bufferAfterMin >= 0;
+        && d.variants is list && d.variants.size() <= 20
+        && d.bufferAfterMin is int && d.bufferAfterMin >= 0 && d.bufferAfterMin <= 1440
+        && optionalText(d, 'preVisitNote', 1000)
+        && optionalTimestamp(d, 'updatedAt');
     }
 
+    // Typ `Staff`. Telefon, e-mail i integracje należą do `staffPrivate`.
     function validStaff(d, docId) {
-      return idMatches(d, docId)
-        && d.displayName is string && d.displayName.size() > 0
-        && d.roleLabel is string
+      return d.keys().hasOnly(['id', 'displayName', 'roleLabel', 'bio', 'photoUrl', 'order', 'active'])
+        && idMatches(d, docId)
+        && requiredText(d, 'displayName', 120)
+        && d.roleLabel is string && d.roleLabel.size() <= 120
+        && optionalText(d, 'bio', 2000)
+        && optionalText(d, 'photoUrl', 2000)
         && d.order is number
         && d.active is bool;
     }
 
-    function validWeekly(d) {
-      return d.days is map
-        && d.days.keys().hasOnly(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
+    // Dzień tygodnia: nieobecny albo lista najwyżej 12 przedziałów.
+    function validDay(days, day) {
+      return !(day in days) || (days[day] is list && days[day].size() <= 12);
     }
 
+    // Typ `WeeklyAvailability`.
+    function validWeekly(d) {
+      return d.keys().hasOnly(['days', 'updatedAt'])
+        && d.days is map
+        && d.days.keys().hasOnly(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
+        && validDay(d.days, 'mon') && validDay(d.days, 'tue') && validDay(d.days, 'wed')
+        && validDay(d.days, 'thu') && validDay(d.days, 'fri') && validDay(d.days, 'sat')
+        && validDay(d.days, 'sun')
+        && optionalTimestamp(d, 'updatedAt');
+    }
+
+    // Typ `AvailabilityException`. Dokument publiczny: bez powodu nieobecności.
     function validException(d, date) {
-      return date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+      return d.keys().hasOnly(['date', 'type', 'ranges'])
+        && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && d.date == date
         && d.type in ['closed', 'custom']
-        && (d.type == 'closed' || d.ranges is list);
+        && (d.type == 'closed' || 'ranges' in d)
+        && (!('ranges' in d) || (d.ranges is list && d.ranges.size() <= 12));
     }
 
     // Personel edytuje w karcie klientki tylko dane opisowe. `updatedAt` wolno
-    // zmienić wyłącznie na czas serwera (serverTimestamp()).
+    // zmienić wyłącznie na czas serwera (serverTimestamp()). Pola
+    // `onlineBookingBlocked` i `noShowCount` zmienia tylko serwer.
     function validClientEdit(before, after) {
       let changed = after.diff(before).affectedKeys();
       return changed.hasOnly(['name', 'email', 'notes', 'allergyNotes', 'updatedAt'])
-        && after.name is string && after.name.size() > 0
-        && optionalString(after, 'email')
-        && optionalString(after, 'notes')
-        && optionalString(after, 'allergyNotes')
+        && requiredText(after, 'name', 200)
+        && optionalText(after, 'email', 320)
+        && optionalText(after, 'notes', 4000)
+        && optionalText(after, 'allergyNotes', 4000)
         && (!changed.hasAny(['updatedAt']) || after.updatedAt == request.time);
     }
 
     // ---------- salon ----------
 
     match /tenants/{tid} {
-      // Publiczny, także zapytanie po `domains` (array-contains).
+      // Publiczny, także zapytanie po `domains` (array-contains). Dokument jest
+      // czytelny i listowalny dla każdego — nie może zawierać niczego prywatnego.
       allow read: if true;
       allow write: if false;
 
-      // ---------- dane publiczne, edytowane przez personel ----------
+      // ---------- oferta: publiczna, edytuje właścicielka ----------
 
       match /categories/{cid} {
         allow read: if true;
-        allow create, update: if isStaffOf(tid) && validCategory(request.resource.data, cid);
-        allow delete: if isStaffOf(tid);
+        allow create, update: if isOwnerOf(tid) && validCategory(request.resource.data, cid);
+        allow delete: if isOwnerOf(tid);
       }
 
       match /services/{serviceId} {
         allow read: if true;
-        allow create, update: if isStaffOf(tid) && validService(request.resource.data, serviceId);
-        allow delete: if isStaffOf(tid);
+        allow create, update: if isOwnerOf(tid) && validService(request.resource.data, serviceId);
+        allow delete: if isOwnerOf(tid);
       }
 
       // Publiczny dokument osoby. Dane prywatne są w osobnych kolekcjach
       // `staffPrivate` i `staffSecrets` — ta reguła ich nie obejmuje.
       match /staff/{sid} {
         allow read: if true;
-        allow create, update: if isStaffOf(tid) && validStaff(request.resource.data, sid);
-        allow delete: if isStaffOf(tid);
+        allow create: if isOwnerOf(tid) && validStaff(request.resource.data, sid);
+        allow update: if isOwnerOrSelf(tid, sid) && validStaff(request.resource.data, sid);
+        // Twarde usunięcie osierociłoby podkolekcje (grafik, dni). Z panelu
+        // osobę się dezaktywuje (`active: false`); usuwa tylko serwer.
+        allow delete: if false;
 
         // Jeden dokument z godzinami tygodniowymi; inne id w tej podkolekcji są zamknięte.
         match /availability/weekly {
           allow read: if true;
-          allow create, update: if isStaffOf(tid) && validWeekly(request.resource.data);
-          allow delete: if isStaffOf(tid);
+          allow create, update: if isOwnerOrSelf(tid, sid) && validWeekly(request.resource.data);
+          allow delete: if isOwnerOrSelf(tid, sid);
         }
 
         match /exceptions/{date} {
           allow read: if true;
-          allow create, update: if isStaffOf(tid) && validException(request.resource.data, date);
-          allow delete: if isStaffOf(tid);
+          allow create, update: if isOwnerOrSelf(tid, sid) && validException(request.resource.data, date);
+          allow delete: if isOwnerOrSelf(tid, sid);
         }
 
         // Indeks zajętości: publiczny odczyt (bez danych osobowych), pisze tylko serwer.
@@ -137,8 +210,10 @@ service cloud.firestore {
 
       // ---------- dane prywatne ----------
 
+      // E-mail logowania i prywatny telefon osoby: właścicielka albo ta osoba.
+      // Listowanie całej kolekcji przechodzi więc tylko u właścicielki.
       match /staffPrivate/{sid} {
-        allow read: if isStaffOf(tid);
+        allow read: if isOwnerOrSelf(tid, sid);
         allow write: if false;
       }
 
