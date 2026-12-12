@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f7f1e8">
+<title>Atelier Nouvé — podgląd roboczy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=Nunito:wght@400;600;700&display=swap&subset=latin-ext" rel="stylesheet">
+<style>
+:root{
+  --page:#f7f1e8; --surface:#fffaf3; --soft:#efe6d8; --ink:#3a322b; --muted:#6b6056;
+  --line:#e2d6c4; --line-strong:#8d7f70; --gold:#b08d57; --action:#3a322b; --on-action:#fbf6ee;
+  --ok:#2f6b4a; --ok-soft:#e6f0e8;
+  --display:'Bodoni Moda','Didot','Bodoni MT',Georgia,serif;
+  --sans:'Nunito',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.wrap{max-width:38rem;margin:0 auto;padding:0 1.25rem}
+.ribbon{background:var(--ink);color:var(--on-action);font-size:.8125rem;text-align:center;padding:.5rem 1rem;letter-spacing:.02em}
+.rule{width:5.5rem;height:2px;background:var(--gold);border:0;margin:0 auto;border-radius:2px}
+.eyebrow{font-family:var(--display);letter-spacing:.28em;text-transform:uppercase;font-size:.8125rem}
+
+.hero{text-align:center;padding:3.5rem 0 3rem}
+.logo{margin:2rem 0 2.25rem;font-family:var(--display);font-weight:400;line-height:1}
+.logo .a{display:block;font-size:clamp(2.4rem,11vw,3.6rem);letter-spacing:.3em;margin-right:-.3em}
+.logo .n{display:block;font-size:clamp(4rem,19vw,6.2rem);margin-top:-.05em}
+.hero .eyebrow{margin-top:1.5rem}
+.lead{text-align:center;font-size:1.0625rem;margin:0 auto;max-width:30rem}
+.lead + .lead{margin-top:1.25rem}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;padding:0 1.75rem;border-radius:999px;border:1px solid var(--action);background:var(--action);color:var(--on-action);font-weight:700;letter-spacing:.04em;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line-strong)}
+.btn.block{display:flex;width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+section{padding:3rem 0}
+h2{font-family:var(--display);font-weight:400;font-size:1.75rem;letter-spacing:.06em;text-transform:uppercase;margin:0 0 .5rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:1.25rem;padding:1.75rem 1.5rem;margin-top:1.25rem}
+.card .who{color:var(--muted);font-size:.9375rem;margin:0 0 1rem}
+.card ul{list-style:none;margin:1.25rem 0;padding:0;border-top:1px solid var(--line)}
+.card li{padding:.8rem 0;border-bottom:1px solid var(--line)}
+.card blockquote{margin:1.25rem 0 1.5rem;padding-left:1rem;border-left:2px solid var(--gold);color:var(--muted);font-size:.9375rem}
+.contact p{margin:.35rem 0}
+.contact a{color:inherit}
+.small{font-size:.875rem;color:var(--muted)}
+footer{padding:2rem 0 7rem;text-align:center}
+
+.sticky{position:fixed;left:0;right:0;bottom:0;padding:.75rem 1.25rem calc(.75rem + env(safe-area-inset-bottom));background:rgba(247,241,232,.94);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+.sticky .btn{max-width:38rem;margin:0 auto}
+
+/* Rezerwacja */
+.flow{position:fixed;inset:0;background:var(--page);display:none;flex-direction:column;z-index:10}
+.flow.open{display:flex}
+.flow header{display:flex;align-items:center;gap:.5rem;padding:.5rem .75rem;border-bottom:1px solid var(--line)}
+.icon{width:2.75rem;height:2.75rem;border:0;background:none;border-radius:999px;font-size:1.4rem;line-height:1}
+.flow header .t{flex:1;text-align:center;font-family:var(--display);letter-spacing:.2em;text-transform:uppercase;font-size:.8125rem}
+.prog{height:2px;background:var(--line)}
+.prog i{display:block;height:100%;background:var(--gold);transition:width .2s}
+.body{flex:1;overflow-y:auto;padding:1.5rem 1.25rem 2rem}
+.body > div{max-width:38rem;margin:0 auto}
+.flow h3{font-family:var(--display);font-weight:400;font-size:1.6rem;margin:0 0 .25rem}
+.flow .hint{color:var(--muted);margin:0 0 1.25rem;font-size:.9375rem}
+.tabs{display:flex;gap:.5rem;margin-bottom:1rem}
+.tab{flex:1;min-height:2.75rem;border-radius:999px;border:1px solid var(--line-strong);background:transparent;font-weight:600}
+.tab[aria-selected=true]{background:var(--action);color:var(--on-action);border-color:var(--action)}
+.opt{display:flex;width:100%;text-align:left;align-items:center;gap:1rem;background:var(--surface);border:1px solid var(--line);border-radius:1rem;padding:1rem 1.1rem;margin-bottom:.6rem;min-height:4rem}
+.opt[aria-pressed=true]{border-color:var(--action);box-shadow:inset 0 0 0 1px var(--action)}
+.opt b{display:block;font-weight:700}
+.opt span{color:var(--muted);font-size:.875rem}
+.opt .chev{margin-left:auto;color:var(--gold);font-size:1.25rem}
+.days{display:flex;gap:.5rem;overflow-x:auto;padding:.25rem 1.25rem 1rem;margin:0 -1.25rem;scrollbar-width:none}
+.days::-webkit-scrollbar{display:none}
+.day{flex:0 0 3.6rem;height:4.6rem;border-radius:1rem;border:1px solid var(--line-strong);background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
+.day small{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.day strong{font-family:var(--display);font-size:1.35rem;font-weight:500}
+.day[aria-pressed=true]{background:var(--action);border-color:var(--action);color:var(--on-action)}
+.day[aria-pressed=true] small{color:var(--on-action)}
+.part{font-size:.8125rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:1.1rem 0 .6rem}
+.times{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}
+.time{min-height:2.75rem;border-radius:.75rem;border:1px solid var(--line-strong);background:var(--surface);font-weight:600}
+.time[aria-pressed=true]{background:var(--action);border-color:var(--action);color:var(--on-action)}
+label{display:block;font-weight:600;font-size:.9375rem;margin:1rem 0 .35rem}
+label i{font-style:normal;font-weight:400;color:var(--muted)}
+input,textarea{width:100%;min-height:3rem;padding:.7rem .9rem;border-radius:.75rem;border:1px solid var(--line-strong);background:var(--surface)}
+textarea{min-height:5rem;resize:vertical}
+.sum{background:var(--surface);border:1px solid var(--line);border-radius:1rem;padding:.25rem 1.1rem;margin:1rem 0}
+.sum div{display:flex;justify-content:space-between;gap:1rem;padding:.75rem 0;border-bottom:1px solid var(--line)}
+.sum div:last-child{border:0}
+.sum dt{color:var(--muted)}
+.sum dd{margin:0;text-align:right;font-weight:600}
+.note{background:var(--soft);border-radius:.75rem;padding:.75rem 1rem;font-size:.875rem;color:var(--muted);margin-top:1rem}
+.bar{padding:.75rem 1.25rem calc(.75rem + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--page)}
+.bar > div{max-width:38rem;margin:0 auto}
+.bar .pick{font-size:.875rem;color:var(--muted);margin:0 0 .5rem;min-height:1.4em}
+.done{text-align:center;padding-top:2rem}
+.done .tick{width:4rem;height:4rem;border-radius:999px;background:var(--ok-soft);color:var(--ok);display:grid;place-items:center;font-size:1.8rem;margin:0 auto 1.25rem}
+@media (min-width:40rem){.duo{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}.duo .card{margin-top:0}.wrap.wide{max-width:60rem}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="ribbon">Podgląd roboczy — rezerwacje online jeszcze nie działają</div>
+
+<main>
+  <div class="wrap hero">
+    <hr class="rule">
+    <h1 class="logo" aria-label="Atelier Nouvé"><span class="a">ATELIER</span><span class="n">nouvé</span></h1>
+    <hr class="rule">
+    <p class="eyebrow">Hair &amp; Style Boutique</p>
+    <p style="margin-top:2rem"><button class="btn" data-open>Umów wizytę</button></p>
+  </div>
+
+  <section class="wrap" style="padding-top:0">
+    <p class="lead">Atelier Nouvé to miejsce, w którym fryzjerstwo spotyka się ze światem mody i świadomego stylu.</p>
+    <p class="lead">Łączymy doświadczenie fryzjerskie z wiedzą o kolorach, sylwetce i modzie. Pomagamy odkrywać Twój styl, podkreślać naturalne piękno i tworzyć spójny wizerunek.</p>
+  </section>
+
+  <section class="wrap wide" style="padding-top:0">
+    <div class="duo">
+      <div class="card">
+        <h2>Fryzjerstwo</h2>
+        <p class="who">Aga · Nowoczesne techniki, zdrowe włosy i indywidualne podejście.</p>
+        <ul><li>Strzyżenia</li><li>Koloryzacje</li><li>Pielęgnacja i regeneracja</li><li>Hair Spa</li><li>Przedłużanie włosów</li></ul>
+        <blockquote>Specjalizuję się w koloryzacjach, blondach, strzyżeniach i świadomej pielęgnacji włosów. Wierzę, że piękne włosy są częścią spójnego stylu.</blockquote>
+        <button class="btn ghost block" data-open="hair">Umów fryzjerstwo</button>
+      </div>
+      <div class="card">
+        <h2>Styl &amp; Moda</h2>
+        <p class="who">Kinga · Świadomy styl, który podkreśla Twoją urodę i osobowość.</p>
+        <ul><li>Analiza kolorystyczna</li><li>Analiza sylwetki</li><li>Stylizacje i kapsuły garderoby</li><li>Metamorfozy wizerunkowe</li><li>Butik Vintage Premium</li></ul>
+        <blockquote>Moda to coś więcej niż ubrania – to sposób wyrażania siebie. Pomagam odkrywać indywidualny styl. Tworzę stylizacje, które podkreślają osobowość, urodę i pewność siebie.</blockquote>
+        <button class="btn ghost block" data-open="style">Umów konsultację</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap contact" style="text-align:center;padding-top:1rem">
+    <hr class="rule" style="margin-bottom:2rem">
+    <h2>Kontakt</h2>
+    <p>ul. Słowackiego 1, Rynek, Krosno</p>
+    <p>Poniedziałek – piątek, 9:00 – 18:00</p>
+    <p><a href="https://www.instagram.com/atelier.nouve/" rel="noopener">@atelier.nouve</a></p>
+  </section>
+
+  <footer class="wrap small">Wersja robocza do oceny wyglądu i kolejności kroków. Czasy usług są przykładowe, cen jeszcze nie ma.</footer>
+</main>
+
+<div class="sticky"><button class="btn block" data-open>Umów wizytę</button></div>
+
+<div class="flow" id="flow" role="dialog" aria-modal="true" aria-label="Rezerwacja wizyty">
+  <header>
+    <button class="icon" id="back" aria-label="Wstecz">←</button>
+    <div class="t" id="stepname"></div>
+    <button class="icon" id="close" aria-label="Zamknij">×</button>
+  </header>
+  <div class="prog"><i id="prog"></i></div>
+  <div class="body"><div id="view"></div></div>
+  <div class="bar" id="bar"><div><p class="pick" id="pick"></p><button class="btn block" id="next">Dalej</button></div></div>
+</div>
+
+<script>
+(function(){
+  var CATS = {
+    hair:{label:'Fryzjerstwo', who:'Aga', whom:'u Agi', items:[
+      ['Strzyżenie',60],['Koloryzacja',150],['Pielęgnacja i regeneracja',60],['Hair Spa',75],['Przedłużanie włosów — konsultacja',30]]},
+    style:{label:'Styl & Moda', who:'Kinga', whom:'u Kingi', items:[
+      ['Analiza kolorystyczna',90],['Analiza sylwetki',90],['Stylizacje i kapsuły garderoby — konsultacja',60],['Metamorfoza wizerunkowa — konsultacja',45]]}
+  };
+  var DOW=['nd','pn','wt','śr','cz','pt','sb'];
+  var MON=['stycznia','lutego','marca','kwietnia','maja','czerwca','lipca','sierpnia','września','października','listopada','grudnia'];
+  var NAMES=['Usługa','Termin','Twoje dane','Podsumowanie'];
+  var s={step:0,cat:'hair',svc:null,day:null,time:null,name:'',phone:'',email:'',note:''};
+  var $=function(id){return document.getElementById(id)};
+  var flow=$('flow'),view=$('view'),next=$('next'),pick=$('pick'),bar=$('bar');
+
+  function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function dur(m){var h=Math.floor(m/60),r=m%60;return 'ok. '+(h?h+' godz.':'')+(h&&r?' ':'')+(r?r+' min':'')}
+  function hm(m){return Math.floor(m/60)+':'+('0'+m%60).slice(-2)}
+  function days(){var out=[],d=new Date();d.setHours(12,0,0,0);
+    while(out.length<14){d=new Date(d.getTime()+864e5);if(d.getDay()!==0&&d.getDay()!==6)out.push(d)}return out}
+  function dayLabel(d){return DOW[d.getDay()]+'., '+d.getDate()+' '+MON[d.getMonth()]}
+  function taken(d,m){var x=((d.getDate()*31+d.getMonth()*13+(m/30)*17+(s.cat==='hair'?3:5))*7919%97)%10;return x<3}
+  function svc(){return CATS[s.cat].items[s.svc]}
+
+  function render(){
+    $('stepname').textContent=s.step<4?NAMES[s.step]:'Gotowe';
+    $('prog').style.width=(Math.min(s.step+1,4)/4*100)+'%';
+    bar.style.display=s.step===4?'none':'';
+    $('back').style.visibility=s.step===4?'hidden':'visible';
+    [stepService,stepDate,stepData,stepSum,stepDone][s.step]();
+    view.parentNode.scrollTop=0;
+  }
+
+  function stepService(){
+    var h='<h3>Na co chcesz się umówić?</h3><p class="hint">Wybierz dział i usługę.</p><div class="tabs" role="tablist">';
+    Object.keys(CATS).forEach(function(k){h+='<button class="tab" role="tab" aria-selected="'+(k===s.cat)+'" data-cat="'+k+'">'+esc(CATS[k].label)+'</button>'});
+    h+='</div>';
+    CATS[s.cat].items.forEach(function(it,i){
+      h+='<button class="opt" aria-pressed="'+(i===s.svc)+'" data-svc="'+i+'"><div><b>'+esc(it[0])+'</b><span>'+dur(it[1])+' · '+CATS[s.cat].whom+'</span></div><span class="chev" aria-hidden="true">›</span></button>'});
+    view.innerHTML=h;
+    pick.textContent=s.svc===null?'':svc()[0];
+    next.textContent='Wybierz termin';next.disabled=s.svc===null;
+  }
+
+  function stepDate(){
+    var ds=days();if(!s.day)s.day=ds[0];
+    var h='<h3>Kiedy Ci pasuje?</h3><p class="hint">'+esc(svc()[0])+' · '+dur(svc()[1])+' · '+CATS[s.cat].whom+'</p><div class="days">';
+    ds.forEach(function(d,i){h+='<button class="day" aria-pressed="'+(d.getTime()===s.day.getTime())+'" data-day="'+i+'" aria-label="'+dayLabel(d)+'"><small>'+DOW[d.getDay()]+'</small><strong>'+d.getDate()+'</strong></button>'});
+    h+='</div>';
+    var am='',pm='';
+    for(var m=540;m+svc()[1]<=1080;m+=30){if(taken(s.day,m))continue;
+      var b='<button class="time" aria-pressed="'+(m===s.time)+'" data-time="'+m+'">'+hm(m)+'</button>';
+      if(m<720)am+=b;else pm+=b}
+    if(am)h+='<p class="part">Rano</p><div class="times">'+am+'</div>';
+    if(pm)h+='<p class="part">Po południu</p><div class="times">'+pm+'</div>';
+    if(!am&&!pm)h+='<p class="note">Tego dnia nie ma już wolnych terminów. Wybierz inny dzień.</p>';
+    view.innerHTML=h;view._days=ds;
+    pick.textContent=s.time===null?'':dayLabel(s.day)+', godz. '+hm(s.time);
+    next.textContent='Dalej';next.disabled=s.time===null;
+    var sel=view.querySelector('.day[aria-pressed=true]');if(sel&&sel.scrollIntoView)sel.scrollIntoView({block:'nearest',inline:'center'});
+  }
+
+  function stepData(){
+    view.innerHTML='<h3>Jak się z Tobą skontaktować?</h3><p class="hint">Bez zakładania konta. Na telefon wyślemy potwierdzenie i przypomnienie.</p>'+
+      '<label for="f-name">Imię i nazwisko</label><input id="f-name" autocomplete="name" value="'+esc(s.name)+'">'+
+      '<label for="f-phone">Telefon</label><input id="f-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="np. 600 100 200" value="'+esc(s.phone)+'">'+
+      '<label for="f-email">E-mail <i>(opcjonalnie)</i></label><input id="f-email" type="email" inputmode="email" autocomplete="email" value="'+esc(s.email)+'">'+
+      '<label for="f-note">Uwagi <i>(opcjonalnie)</i></label><textarea id="f-note" placeholder="np. długość włosów, czego oczekujesz">'+esc(s.note)+'</textarea>'+
+      '<p class="note">To podgląd — wpisane dane zostają tylko na Twoim telefonie i nigdzie nie są wysyłane.</p>';
+    pick.textContent=dayLabel(s.day)+', godz. '+hm(s.time);
+    next.textContent='Dalej';check();
+  }
+  function check(){var n=$('f-name'),p=$('f-phone');if(!n)return;
+    s.name=n.value;s.phone=p.value;s.email=$('f-email').value;s.note=$('f-note').value;
+    next.disabled=!(s.name.trim().length>1&&s.phone.replace(/\D/g,'').length>=9)}
+
+  function stepSum(){
+    view.innerHTML='<h3>Wszystko się zgadza?</h3><p class="hint">Sprawdź szczegóły przed potwierdzeniem.</p><dl class="sum">'+
+      row('Usługa',svc()[0])+row('U kogo',CATS[s.cat].who)+row('Termin',dayLabel(s.day)+', '+hm(s.time))+row('Czas',dur(svc()[1]))+
+      row('Cena','do ustalenia')+row('Płatność','w salonie')+row('Kontakt',s.name+' · '+s.phone)+'</dl>'+
+      '<p class="small">Atelier Nouvé, ul. Słowackiego 1, Rynek, Krosno</p>';
+    pick.textContent='';next.textContent='Potwierdzam wizytę';next.disabled=false;
+  }
+  function row(a,b){return '<div><dt>'+a+'</dt><dd>'+esc(b)+'</dd></div>'}
+
+  function stepDone(){
+    view.innerHTML='<div class="done"><div class="tick" aria-hidden="true">✓</div><h3>Tak będzie wyglądać potwierdzenie</h3>'+
+      '<p class="hint">'+esc(svc()[0])+' '+CATS[s.cat].whom+'<br>'+dayLabel(s.day)+', godz. '+hm(s.time)+'</p>'+
+      '<p class="note">To wersja pokazowa: wizyta <strong>nie została zapisana</strong> i nikt nie dostał wiadomości. W gotowej wersji klientka dostanie SMS z potwierdzeniem i przypomnienie dzień przed wizytą.</p>'+
+      '<p style="margin-top:1.5rem"><button class="btn block" id="finish">Wróć na stronę</button></p></div>';
+  }
+
+  function open(cat){if(cat&&CATS[cat]){s.cat=cat;s.svc=null}s.step=0;s.time=null;s.day=null;flow.classList.add('open');document.body.style.overflow='hidden';render();$('close').focus()}
+  function close(){flow.classList.remove('open');document.body.style.overflow=''}
+
+  document.addEventListener('click',function(e){
+    var t=e.target.closest('[data-open],[data-cat],[data-svc],[data-day],[data-time],#finish');if(!t)return;
+    if(t.hasAttribute('data-open'))return open(t.getAttribute('data-open'));
+    if(t.id==='finish')return close();
+    if(t.dataset.cat){s.cat=t.dataset.cat;s.svc=null}
+    else if(t.dataset.svc){s.svc=+t.dataset.svc;s.time=null}
+    else if(t.dataset.day){s.day=view._days[+t.dataset.day];s.time=null}
+    else if(t.dataset.time){s.time=+t.dataset.time}
+    render();
+  });
+  view.addEventListener('input',check);
+  next.addEventListener('click',function(){if(next.disabled)return;if(s.step===2)check();s.step++;render()});
+  $('back').addEventListener('click',function(){if(s.step===0)close();else{s.step--;render()}});
+  $('close').addEventListener('click',close);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&flow.classList.contains('open'))close()});
+})();
+</script>
+</body>
+</html>
