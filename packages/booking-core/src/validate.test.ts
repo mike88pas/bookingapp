@@ -19,7 +19,7 @@ const SERVICE = {
   categoryId: 'koloryzacje',
   order: 1,
   active: true,
-  staffIds: ['aga'],
+  staffIds: ['kinga'],
   bookingMode: 'instant',
   bufferAfterMin: 15,
   variants: [
@@ -89,10 +89,10 @@ describe('validateService — każdy błąd ma kod i ścieżkę', () => {
   const cases: Case[] = [
     ['puste staffIds', (d) => (d.staffIds = []), 'staffIds', 'staff_ids_empty'],
     ['brak staffIds', (d) => delete d.staffIds, 'staffIds', 'staff_ids_empty'],
-    ['staffIds nie jest listą', (d) => (d.staffIds = 'aga'), 'staffIds', 'staff_ids_empty'],
-    ['pusty identyfikator osoby', (d) => (d.staffIds = ['aga', '']), 'staffIds[1]', 'staff_id_invalid'],
+    ['staffIds nie jest listą', (d) => (d.staffIds = 'kinga'), 'staffIds', 'staff_ids_empty'],
+    ['pusty identyfikator osoby', (d) => (d.staffIds = ['kinga', '']), 'staffIds[1]', 'staff_id_invalid'],
     ['identyfikator osoby nie jest napisem', (d) => (d.staffIds = [7]), 'staffIds[0]', 'staff_id_invalid'],
-    ['powtórzona osoba', (d) => (d.staffIds = ['aga', 'aga']), 'staffIds[1]', 'staff_id_duplicate'],
+    ['powtórzona osoba', (d) => (d.staffIds = ['kinga', 'kinga']), 'staffIds[1]', 'staff_id_duplicate'],
     ['nieznany bookingMode', (d) => (d.bookingMode = 'auto'), 'bookingMode', 'booking_mode_unknown'],
     ['brak bookingMode', (d) => delete d.bookingMode, 'bookingMode', 'booking_mode_unknown'],
     ['variants nie jest listą', (d) => (d.variants = { short: {} }), 'variants', 'variants_not_array'],

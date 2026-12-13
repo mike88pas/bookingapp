@@ -48,7 +48,7 @@ const target: BookingTarget = {
   tenantId: 'atelier-nouve',
   serviceId: 'strzyzenie-damskie',
   variantId: 'medium',
-  staffId: 'aga',
+  staffId: 'kinga',
   date: '2026-12-15',
   startMin: 630,
 };
@@ -175,7 +175,7 @@ describe('żądanie createBooking', () => {
       tenantId: 'atelier-nouve',
       serviceId: 'strzyzenie-damskie',
       variantId: 'medium',
-      staffId: 'aga',
+      staffId: 'kinga',
       date: '2026-12-15',
       startMin: 630,
       clientName: 'Testowa Alicja',
@@ -265,7 +265,7 @@ describe('klucz idempotencji', () => {
       bookingSignature({ ...target, startMin: 645 }, valid),
       bookingSignature({ ...target, serviceId: 'tonowanie' }, valid),
       bookingSignature({ ...target, variantId: 'long' }, valid),
-      bookingSignature({ ...target, staffId: 'kinga' }, valid),
+      bookingSignature({ ...target, staffId: 'aga' }, valid),
       bookingSignature({ ...target, staffId: null }, valid),
       bookingSignature(target, { ...valid, phone: '500 000 002' }),
     ];

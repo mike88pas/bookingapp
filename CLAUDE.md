@@ -1,6 +1,6 @@
 # CLAUDE.md — bookingapp
 
-System rezerwacji online dla salonów beauty (produkt wielofirmowy). **Pierwszy salon: Atelier Nouvé** — Hair & Style Boutique w Krośnie (Kinga: styl i moda, Aga: fryzjerstwo), który odchodzi z Booksy. Repo powstało w kwietniu 2026 jako MVP dla trenera MMA (salon `milosz-mma`, motyw „cage") — ten salon ma dalej działać, ale nie jest już priorytetem.
+System rezerwacji online dla salonów beauty (produkt wielofirmowy). **Pierwszy salon: Atelier Nouvé** — Hair & Style Boutique w Krośnie (Kinga: fryzjerstwo, Aga: styl i moda), który odchodzi z Booksy. Repo powstało w kwietniu 2026 jako MVP dla trenera MMA (salon `milosz-mma`, motyw „cage") — ten salon ma dalej działać, ale nie jest już priorytetem.
 
 Komunikacja: **polski**.
 

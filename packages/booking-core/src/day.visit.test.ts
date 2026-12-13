@@ -135,8 +135,8 @@ describe('listDaySlots — zepsuty grafik', () => {
 
 // ------------------------------------------------------------
 
-const KINGA: StaffCandidate = { staffId: 'kinga', order: 1, weekly: WEEKLY };
-const AGA: StaffCandidate = { staffId: 'aga', order: 2, weekly: WEEKLY };
+const AGA: StaffCandidate = { staffId: 'aga', order: 1, weekly: WEEKLY };
+const KINGA: StaffCandidate = { staffId: 'kinga', order: 2, weekly: WEEKLY };
 
 const ANY: Omit<AnyStaffSlotsInput, 'staff'> = { ...BASE, ...solo(60) };
 
@@ -154,11 +154,11 @@ describe('listDaySlotsAnyStaff', () => {
   it('jedna osoba zajęta: termin jest dostępny dzięki drugiej', () => {
     const slots = listDaySlotsAnyStaff({
       ...ANY,
-      staff: [KINGA, { ...AGA, busy: [workBusy(hm(9), hm(12))] }],
+      staff: [AGA, { ...KINGA, busy: [workBusy(hm(9), hm(12))] }],
     });
-    expect(at(slots, hm(9))).toEqual(['kinga']);
-    expect(at(slots, hm(11, 15))).toEqual(['kinga']);
-    expect(at(slots, hm(12))).toEqual(['kinga', 'aga']);
+    expect(at(slots, hm(9))).toEqual(['aga']);
+    expect(at(slots, hm(11, 15))).toEqual(['aga']);
+    expect(at(slots, hm(12))).toEqual(['aga', 'kinga']);
     expect(slots).toHaveLength(29);
   });
 
@@ -166,72 +166,72 @@ describe('listDaySlotsAnyStaff', () => {
     const slots = listDaySlotsAnyStaff({
       ...ANY,
       staff: [
-        { ...KINGA, busy: [workBusy(hm(9), hm(13))] },
-        { ...AGA, busy: [workBusy(hm(12), hm(17))] },
+        { ...AGA, busy: [workBusy(hm(9), hm(13))] },
+        { ...KINGA, busy: [workBusy(hm(12), hm(17))] },
       ],
     });
-    // Aga 9:00–11:00 (wizyta do 12:00), Kinga 13:00–16:00; 11:15–12:45 nie ma nikt
+    // Kinga 9:00–11:00 (wizyta do 12:00), Aga 13:00–16:00; 11:15–12:45 nie ma nikt
     expect(slots.map((s) => s.startMin)).toEqual([
       ...everyQuarter(hm(9), hm(11)),
       ...everyQuarter(hm(13), hm(16)),
     ]);
-    expect(at(slots, hm(9))).toEqual(['aga']);
-    expect(at(slots, hm(13))).toEqual(['kinga']);
+    expect(at(slots, hm(9))).toEqual(['kinga']);
+    expect(at(slots, hm(13))).toEqual(['aga']);
   });
 
   it('różna zajętość: pierwsza na liście jest osoba z mniejszą liczbą minut work, mimo gorszego order', () => {
     const slots = listDaySlotsAnyStaff({
       ...ANY,
       staff: [
-        { ...KINGA, busy: [workBusy(hm(13), hm(16))] },
-        { ...AGA, busy: [workBusy(hm(9), hm(10))] },
+        { ...AGA, busy: [workBusy(hm(13), hm(16))] },
+        { ...KINGA, busy: [workBusy(hm(9), hm(10))] },
       ],
     });
-    expect(at(slots, hm(11))).toEqual(['aga', 'kinga']);
+    expect(at(slots, hm(11))).toEqual(['kinga', 'aga']);
   });
 
   it('remis zajętości: rozstrzyga order', () => {
-    const free = listDaySlotsAnyStaff({ ...ANY, staff: [AGA, KINGA] });
-    expect(at(free, hm(11))).toEqual(['kinga', 'aga']);
+    const free = listDaySlotsAnyStaff({ ...ANY, staff: [KINGA, AGA] });
+    expect(at(free, hm(11))).toEqual(['aga', 'kinga']);
     const equal = listDaySlotsAnyStaff({
       ...ANY,
       staff: [
-        { ...AGA, busy: [workBusy(hm(9), hm(10))] },
-        { ...KINGA, busy: [workBusy(hm(15), hm(16))] },
+        { ...KINGA, busy: [workBusy(hm(9), hm(10))] },
+        { ...AGA, busy: [workBusy(hm(15), hm(16))] },
       ],
     });
-    expect(at(equal, hm(11))).toEqual(['kinga', 'aga']);
+    expect(at(equal, hm(11))).toEqual(['aga', 'kinga']);
   });
 
   it('osoba z dniem wolnym albo bez grafiku nie pojawia się przy terminach', () => {
     const slots = listDaySlotsAnyStaff({
       ...ANY,
       staff: [
-        { ...KINGA, exceptions: [{ date: '2027-01-15', type: 'closed' }] },
-        AGA,
+        { ...AGA, exceptions: [{ date: '2027-01-15', type: 'closed' }] },
+        KINGA,
         { staffId: 'nowa', order: 3, weekly: null },
       ],
     });
     expect(slots).toHaveLength(29);
-    expect(slots.every((s) => s.staffIds.join() === 'aga')).toBe(true);
+    expect(slots.every((s) => s.staffIds.join() === 'kinga')).toBe(true);
   });
 
   it('różne godziny pracy osób dają sumę godzin', () => {
     const early = { days: { ...WEEKLY.days, fri: [range(hm(7), hm(11))] } };
-    const slots = listDaySlotsAnyStaff({ ...ANY, staff: [{ ...KINGA, weekly: early }, AGA] });
-    expect(slots[0]).toEqual({ startMin: hm(7), staffIds: ['kinga'] });
-    expect(at(slots, hm(9))).toEqual(['kinga', 'aga']);
-    expect(at(slots, hm(10, 15))).toEqual(['aga']);
+    const slots = listDaySlotsAnyStaff({ ...ANY, staff: [{ ...AGA, weekly: early }, KINGA] });
+    expect(slots[0]).toEqual({ startMin: hm(7), staffIds: ['aga'] });
+    expect(at(slots, hm(9))).toEqual(['aga', 'kinga']);
+    expect(at(slots, hm(10, 15))).toEqual(['kinga']);
   });
 
   it('reguła kolizji, bufor i limity działają jak dla jednej osoby', () => {
-    const staff = [{ ...AGA, busy: COLOR }];
+    const staff = [{ ...KINGA, busy: COLOR }];
     expect(listDaySlotsAnyStaff({ ...ANY, ...solo(45), staff })[0].startMin).toBe(hm(10, 45));
     expect(listDaySlotsAnyStaff({ ...ANY, ...solo(45), staff, mode: 'panel' })[0].startMin).toBe(
       hm(9, 30),
     );
     expect(listDaySlotsAnyStaff({ ...ANY, staff, date: '2027-06-18' })).toEqual([]);
-    for (const candidate of [KINGA, { ...AGA, busy: COLOR }]) {
+    for (const candidate of [AGA, { ...KINGA, busy: COLOR }]) {
       expect(listDaySlotsAnyStaff({ ...ANY, staff: [candidate] }).map((s) => s.startMin)).toEqual(
         listDaySlots({ ...ANY, ...candidate }),
       );
@@ -240,7 +240,7 @@ describe('listDaySlotsAnyStaff', () => {
 
   it('brak kandydatek = brak terminów; wejście nie jest zmieniane', () => {
     expect(listDaySlotsAnyStaff({ ...ANY, staff: [] })).toEqual([]);
-    const input = clone({ ...ANY, staff: [{ ...AGA, busy: COLOR }, KINGA] });
+    const input = clone({ ...ANY, staff: [{ ...KINGA, busy: COLOR }, AGA] });
     const copy = clone(input);
     listDaySlotsAnyStaff(input);
     expect(input).toEqual(copy);
@@ -251,19 +251,19 @@ describe('pickStaffForSlot (TYMCZASOWE: najmniej pracy w dniu)', () => {
   it('wybiera osobę z najmniejszą liczbą zajętych minut work', () => {
     expect(
       pickStaffForSlot([
-        { staffId: 'kinga', order: 1, busy: [workBusy(hm(13), hm(16))] },
-        { staffId: 'aga', order: 2, busy: [workBusy(hm(9), hm(10))] },
+        { staffId: 'aga', order: 1, busy: [workBusy(hm(13), hm(16))] },
+        { staffId: 'kinga', order: 2, busy: [workBusy(hm(9), hm(10))] },
       ]),
-    ).toBe('aga');
+    ).toBe('kinga');
   });
 
   it('remis: mniejsze order, potem staffId alfabetycznie; kolejność wejścia nie ma znaczenia', () => {
     expect(
       pickStaffForSlot([
-        { staffId: 'aga', order: 2 },
-        { staffId: 'kinga', order: 1 },
+        { staffId: 'kinga', order: 2 },
+        { staffId: 'aga', order: 1 },
       ]),
-    ).toBe('kinga');
+    ).toBe('aga');
     expect(
       pickStaffForSlot([
         { staffId: 'zofia', order: 1 },
@@ -285,27 +285,27 @@ describe('pickStaffForSlot (TYMCZASOWE: najmniej pracy w dniu)', () => {
     ];
     expect(
       pickStaffForSlot([
-        { staffId: 'kinga', order: 1, busy: [workBusy(hm(9), hm(9, 15))] },
-        { staffId: 'aga', order: 2, busy: blockOnly },
+        { staffId: 'aga', order: 1, busy: [workBusy(hm(9), hm(9, 15))] },
+        { staffId: 'kinga', order: 2, busy: blockOnly },
       ]),
-    ).toBe('aga');
+    ).toBe('kinga');
     // analiza 90 + bufor 15 = 105 min pracy; koloryzacja 30/45/30 = 60 min pracy
     expect(
       pickStaffForSlot([
-        { staffId: 'kinga', order: 1, busy: ANALYSIS },
-        { staffId: 'aga', order: 2, busy: COLOR },
+        { staffId: 'aga', order: 1, busy: ANALYSIS },
+        { staffId: 'kinga', order: 2, busy: COLOR },
       ]),
-    ).toBe('aga');
+    ).toBe('kinga');
   });
 
   it('nakładające się wpisy work liczone są raz, a wpis bez kind jak work', () => {
     expect(
       pickStaffForSlot([
         // 9:00–10:00 i 9:30–10:00 = 60 min, nie 90
-        { staffId: 'kinga', order: 2, busy: [workBusy(hm(9), hm(10)), workBusy(hm(9, 30), hm(10))] },
-        { staffId: 'aga', order: 1, busy: [range(hm(9), hm(10, 15))] },
+        { staffId: 'aga', order: 2, busy: [workBusy(hm(9), hm(10)), workBusy(hm(9, 30), hm(10))] },
+        { staffId: 'kinga', order: 1, busy: [range(hm(9), hm(10, 15))] },
       ]),
-    ).toBe('kinga');
+    ).toBe('aga');
   });
 
   it('pusta lista daje null', () => {

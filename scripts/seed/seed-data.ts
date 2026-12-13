@@ -216,7 +216,7 @@ function inCategory(
 
 // Wszystkie czasy poniżej: TYMCZASOWE, do potwierdzenia przez salon.
 const nouveServices: SeedService[] = [
-  ...inCategory('strzyzenia', AGA, [
+  ...inCategory('strzyzenia', KINGA, [
     {
       id: 'strzyzenie-damskie',
       name: 'Strzyżenie damskie z modelowaniem',
@@ -237,7 +237,7 @@ const nouveServices: SeedService[] = [
       variants: single([work(30)]),
     },
   ]),
-  ...inCategory('koloryzacje', AGA, [
+  ...inCategory('koloryzacje', KINGA, [
     // Konsultacja na pierwszej pozycji, jak w pozostałych kategoriach.
     {
       id: 'konsultacja-koloru',
@@ -294,7 +294,7 @@ const nouveServices: SeedService[] = [
       consultationServiceId: 'konsultacja-koloru',
     },
   ]),
-  ...inCategory('pielegnacja', AGA, [
+  ...inCategory('pielegnacja', KINGA, [
     {
       id: 'zabieg-regenerujacy',
       name: 'Zabieg regenerujący z modelowaniem',
@@ -302,7 +302,7 @@ const nouveServices: SeedService[] = [
       variants: byLength([work(60)], [work(75)], [work(90)]),
     },
   ]),
-  ...inCategory('hair-spa', AGA, [
+  ...inCategory('hair-spa', KINGA, [
     {
       id: 'rytual-hair-spa',
       name: 'Rytuał Hair Spa',
@@ -310,7 +310,7 @@ const nouveServices: SeedService[] = [
       variants: byLength([work(75)], [work(90)], [work(90)]),
     },
   ]),
-  ...inCategory('przedluzanie', AGA, [
+  ...inCategory('przedluzanie', KINGA, [
     {
       id: 'konsultacja-przedluzanie',
       name: 'Konsultacja przed przedłużaniem',
@@ -337,7 +337,7 @@ const nouveServices: SeedService[] = [
       variants: [],
     },
   ]),
-  ...inCategory('analizy', KINGA, [
+  ...inCategory('analizy', AGA, [
     {
       id: 'analiza-kolorystyczna',
       name: 'Analiza kolorystyczna',
@@ -354,7 +354,7 @@ const nouveServices: SeedService[] = [
       bufferAfterMin: 15,
     },
   ]),
-  ...inCategory('stylizacje', KINGA, [
+  ...inCategory('stylizacje', AGA, [
     {
       id: 'konsultacja-stylu',
       name: 'Konsultacja stylu (w salonie)',
@@ -370,7 +370,7 @@ const nouveServices: SeedService[] = [
       consultationServiceId: 'konsultacja-stylu',
     },
   ]),
-  ...inCategory('metamorfozy', KINGA, [
+  ...inCategory('metamorfozy', AGA, [
     {
       id: 'konsultacja-metamorfoza',
       name: 'Konsultacja przed metamorfozą',
@@ -409,18 +409,20 @@ export const atelierNouve: SeedSalon = {
     },
     active: true,
   },
+  // Role potwierdzone przez Michała 2026-12-13 (docs/salon-atelier-nouve.md):
+  // Aga = styl i moda, Kinga = fryzjerstwo. Kolejność jak w dokumencie.
   staff: [
     {
-      id: KINGA,
-      displayName: 'Kinga',
+      id: AGA,
+      displayName: 'Aga',
       roleLabel: 'Styl i moda',
       bio: 'Moda to coś więcej niż ubrania – to sposób wyrażania siebie. Pomagam odkrywać indywidualny styl. Tworzę stylizacje, które podkreślają osobowość, urodę i pewność siebie.',
       order: 1,
       active: true,
     },
     {
-      id: AGA,
-      displayName: 'Aga',
+      id: KINGA,
+      displayName: 'Kinga',
       roleLabel: 'Fryzjerstwo',
       bio: 'Specjalizuję się w koloryzacjach, blondach, strzyżeniach i świadomej pielęgnacji włosów. Wierzę, że piękne włosy są częścią spójnego stylu.',
       order: 2,
@@ -496,7 +498,7 @@ export const atelierNouve: SeedSalon = {
       // Koloryzacja z segmentem `processing`: 9:00–9:45 / 9:45–10:30 / 10:30–11:15
       id: 'seed-nouve-01',
       workdayOffset: 1,
-      staffId: AGA,
+      staffId: KINGA,
       serviceId: 'koloryzacja-calosciowa',
       variantId: 'medium',
       startMin: h(9),
@@ -508,7 +510,7 @@ export const atelierNouve: SeedSalon = {
     {
       id: 'seed-nouve-02',
       workdayOffset: 1,
-      staffId: AGA,
+      staffId: KINGA,
       serviceId: 'strzyzenie-damskie',
       variantId: 'short',
       startMin: h(13),
@@ -520,7 +522,7 @@ export const atelierNouve: SeedSalon = {
       // Bufor 15 min po analizie: 11:30–11:45 jako `work` w dokumencie dnia.
       id: 'seed-nouve-03',
       workdayOffset: 1,
-      staffId: KINGA,
+      staffId: AGA,
       serviceId: 'analiza-kolorystyczna',
       variantId: 'default',
       startMin: h(10),
@@ -533,7 +535,7 @@ export const atelierNouve: SeedSalon = {
       // Odrost: 14:00–14:30 / 14:30–15:15 / 15:15–16:15
       id: 'seed-nouve-04',
       workdayOffset: 2,
-      staffId: AGA,
+      staffId: KINGA,
       serviceId: 'farbowanie-odrostu',
       variantId: 'long',
       startMin: h(14),
@@ -547,7 +549,7 @@ export const atelierNouve: SeedSalon = {
       // bez numeru telefonu — `clientId` i `clientPhone` są `null`.
       id: 'seed-nouve-05',
       workdayOffset: 2,
-      staffId: AGA,
+      staffId: KINGA,
       serviceId: 'podciecie-grzywki',
       variantId: 'default',
       startMin: h(14, 30),
@@ -559,7 +561,7 @@ export const atelierNouve: SeedSalon = {
     {
       id: 'seed-nouve-06',
       workdayOffset: 2,
-      staffId: KINGA,
+      staffId: AGA,
       serviceId: 'konsultacja-stylu',
       variantId: 'default',
       startMin: h(12),
@@ -571,7 +573,7 @@ export const atelierNouve: SeedSalon = {
     {
       id: 'seed-nouve-07',
       workdayOffset: 3,
-      staffId: AGA,
+      staffId: KINGA,
       serviceId: 'rytual-hair-spa',
       variantId: 'medium',
       startMin: h(10),
@@ -583,7 +585,7 @@ export const atelierNouve: SeedSalon = {
       // Odwołana — istnieje jako rezerwacja, ale NIE ma jej w dokumencie dnia.
       id: 'seed-nouve-08',
       workdayOffset: 3,
-      staffId: AGA,
+      staffId: KINGA,
       serviceId: 'konsultacja-koloru',
       variantId: 'default',
       startMin: h(15),
@@ -595,7 +597,7 @@ export const atelierNouve: SeedSalon = {
     {
       id: 'seed-nouve-09',
       workdayOffset: 3,
-      staffId: KINGA,
+      staffId: AGA,
       serviceId: 'analiza-sylwetki',
       variantId: 'default',
       startMin: h(15),
@@ -608,7 +610,7 @@ export const atelierNouve: SeedSalon = {
     {
       id: 'seed-nouve-block-01',
       workdayOffset: 1,
-      staffId: AGA,
+      staffId: KINGA,
       startMin: h(12),
       endMin: h(12, 30),
       note: 'Przerwa (blokada przykładowa)',

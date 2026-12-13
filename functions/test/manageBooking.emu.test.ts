@@ -13,7 +13,7 @@ import {
 } from '../src/booking/manageTx';
 import type { ManageDeps, ManageOutcome } from '../src/booking/manageTx';
 import {
-  AGA,
+  KINGA,
   book,
   bookingsOf,
   call,
@@ -26,7 +26,7 @@ import {
   db,
   expectConsistent,
   hm,
-  KINGA,
+  AGA,
   LIMITS,
   NOW,
   OTHER_SALON,
@@ -123,7 +123,7 @@ describe('getBooking', () => {
     const { response, access } = await booked({
       serviceId: 'analiza',
       variantId: 'default',
-      staffId: KINGA,
+      staffId: AGA,
       clientName: 'Testowa Żaneta',
       clientEmail: 'zaneta@example.test',
       clientNote: 'Uwaga prywatna',
@@ -138,8 +138,8 @@ describe('getBooking', () => {
       serviceName: 'Analiza testowa',
       variantId: 'default',
       variantLabel: 'Standard',
-      staffId: KINGA,
-      staffName: 'Kinga Testowa',
+      staffId: AGA,
+      staffName: 'Aga Testowa',
       date: DATE,
       startMin: hm(10),
       endMin: hm(11, 30),
@@ -163,7 +163,7 @@ describe('getBooking', () => {
     // Druga wizyta w tym samym salonie: jej token nie otwiera pierwszej.
     const other = await booked({ clientPhone: phone(2), startMin: hm(12) });
     // Wpis z panelu: rezerwacja bez `manageTokenHash`.
-    await db().doc(paths.booking(SALON, 'z-panelu')).set({ status: 'confirmed', staffId: AGA });
+    await db().doc(paths.booking(SALON, 'z-panelu')).set({ status: 'confirmed', staffId: KINGA });
 
     const attempts: unknown[] = [
       { ...access, manageToken: `${access.manageToken.slice(0, -1)}x` },
@@ -249,7 +249,7 @@ describe('getBooking', () => {
 
     // Stan po odwołaniu przez personel (panel, F2): status + zwolniony termin i karta.
     await ref.update({ status: 'cancelled', cancelledBy: 'staff', cancelledAt: Timestamp.now() });
-    await db().doc(paths.day(SALON, AGA, DATE)).update({ busy: [] });
+    await db().doc(paths.day(SALON, KINGA, DATE)).update({ busy: [] });
     const [client] = await clientsOf();
     await db().doc(paths.client(SALON, client.id)).update({ upcomingBookings: [] });
     const state = await get(access);
@@ -270,7 +270,7 @@ describe('getBooking', () => {
   });
 
   it('usunięta usługa nie psuje odczytu (preVisitNote: null)', async () => {
-    const { access } = await booked({ serviceId: 'analiza', variantId: 'default', staffId: KINGA });
+    const { access } = await booked({ serviceId: 'analiza', variantId: 'default', staffId: AGA });
     await db().doc(paths.service(SALON, 'analiza')).delete();
     expect(await get(access)).toMatchObject({ serviceName: 'Analiza testowa', preVisitNote: null });
   });
@@ -282,7 +282,7 @@ describe('cancelBooking', () => {
     const { response, access } = await booked();
     // Druga wizyta tej samej klientki tego samego dnia — ma zostać nietknięta.
     const kept = await booked({ startMin: hm(13) });
-    expect(await freeSlots(AGA)).not.toContain(hm(10));
+    expect(await freeSlots(KINGA)).not.toContain(hm(10));
 
     const state = await cancel(access);
     expect(state).toMatchObject({
@@ -304,7 +304,7 @@ describe('cancelBooking', () => {
     // Reszta rezerwacji zostaje (historia): termin, usługa, klientka.
     expect(booking).toMatchObject({ date: DATE, startMin: hm(10), clientPhone: '+48500000001' });
 
-    expect((await dayOf(AGA))!.busy).toEqual([
+    expect((await dayOf(KINGA))!.busy).toEqual([
       { startMin: hm(13), endMin: hm(13, 45), kind: 'work', ref: kept.response.bookingId },
     ]);
     const [client] = await clientsOf();
@@ -313,7 +313,7 @@ describe('cancelBooking', () => {
     ]);
 
     // Odwołany termin wraca do wolnych i może go wziąć ktoś inny.
-    expect(await freeSlots(AGA)).toContain(hm(10));
+    expect(await freeSlots(KINGA)).toContain(hm(10));
     await book(request({ clientPhone: phone(2) }));
   });
 
@@ -322,15 +322,15 @@ describe('cancelBooking', () => {
     const withBuffer = await booked({
       serviceId: 'analiza',
       variantId: 'default',
-      staffId: KINGA,
+      staffId: AGA,
       clientPhone: phone(2),
     });
-    expect((await dayOf(AGA))!.busy).toHaveLength(3);
-    expect((await dayOf(KINGA))!.busy).toHaveLength(2);
+    expect((await dayOf(KINGA))!.busy).toHaveLength(3);
+    expect((await dayOf(AGA))!.busy).toHaveLength(2);
     await cancel(color.access);
     await cancel(withBuffer.access);
-    expect((await dayOf(AGA))!.busy).toEqual([]);
     expect((await dayOf(KINGA))!.busy).toEqual([]);
+    expect((await dayOf(AGA))!.busy).toEqual([]);
   });
 
   it('ponowne odwołanie to sukces z tym samym stanem i bez zapisu', async () => {
@@ -355,7 +355,7 @@ describe('cancelBooking', () => {
     );
     expect(outcomes.every((o) => o.response.status === 'cancelled')).toBe(true);
     expect(outcomes.filter((o) => o.log.changed)).toHaveLength(1);
-    expect((await dayOf(AGA))!.busy.map((b) => b.ref)).toEqual([other.response.bookingId]);
+    expect((await dayOf(KINGA))!.busy.map((b) => b.ref)).toEqual([other.response.bookingId]);
     const cards = await clientsOf();
     expect(cards.map((c) => c.upcomingBookings.length).sort()).toEqual([0, 1]);
   }, 60_000);
@@ -375,7 +375,7 @@ describe('cancelBooking', () => {
     });
     expect(await countDocs()).toEqual(before);
     expect((await bookingsOf())[0].status).toBe('confirmed');
-    expect((await dayOf(AGA))!.busy).toHaveLength(1);
+    expect((await dayOf(KINGA))!.busy).toHaveLength(1);
     // Równo w terminie jeszcze wolno.
     expect((await cancel(access, { now: DEADLINE })).status).toBe('cancelled');
   });
@@ -396,7 +396,7 @@ describe('cancelBooking', () => {
 
   it('zepsuty indeks dnia: odwołanie kończy się błędem serwera i niczego nie zmienia', async () => {
     const { access } = await booked();
-    const dayRef = db().doc(paths.day(SALON, AGA, DATE));
+    const dayRef = db().doc(paths.day(SALON, KINGA, DATE));
     const good = (await dayRef.get()).data()!;
     await dayRef.update({ busy: 'zepsute' });
     await expect(cancel(access)).rejects.toBeInstanceOf(BookingConfigError);
@@ -423,8 +423,8 @@ describe('rescheduleBooking', () => {
     expect(state).toMatchObject({
       bookingId: response.bookingId,
       status: 'confirmed',
-      staffId: AGA,
-      staffName: 'Aga Testowa',
+      staffId: KINGA,
+      staffName: 'Kinga Testowa',
       date: DATE,
       startMin: hm(14),
       endMin: hm(14, 45),
@@ -447,7 +447,7 @@ describe('rescheduleBooking', () => {
     });
     expect(after.updatedAt.toMillis()).toBeGreaterThan(before.updatedAt.toMillis());
 
-    expect((await dayOf(AGA))!.busy).toEqual([
+    expect((await dayOf(KINGA))!.busy).toEqual([
       { startMin: hm(12), endMin: hm(12, 45), kind: 'work', ref: other.response.bookingId },
       { startMin: hm(14), endMin: hm(14, 45), kind: 'work', ref: response.bookingId },
     ]);
@@ -456,7 +456,7 @@ describe('rescheduleBooking', () => {
       { bookingId: response.bookingId, date: DATE, endMin: hm(14, 45) },
     ]);
     // Stary termin wolny, nowy zajęty; token działa dalej.
-    const slots = await freeSlots(AGA);
+    const slots = await freeSlots(KINGA);
     expect(slots).toContain(hm(10));
     expect(slots).not.toContain(hm(14));
     expect((await get(access)).startMin).toBe(hm(14));
@@ -467,8 +467,8 @@ describe('rescheduleBooking', () => {
     const state = await reschedule({ ...access, date: '2027-01-19', startMin: hm(16) });
     expect(state).toMatchObject({ date: '2027-01-19', startMin: hm(16), endMin: hm(16, 45) });
 
-    expect((await dayOf(AGA, DATE))!.busy).toEqual([]);
-    expect((await dayOf(AGA, '2027-01-19'))!.busy).toEqual([
+    expect((await dayOf(KINGA, DATE))!.busy).toEqual([]);
+    expect((await dayOf(KINGA, '2027-01-19'))!.busy).toEqual([
       { startMin: hm(16), endMin: hm(16, 45), kind: 'work', ref: response.bookingId },
     ]);
     const [booking] = await bookingsOf();
@@ -477,15 +477,15 @@ describe('rescheduleBooking', () => {
     expect(client.upcomingBookings).toEqual([
       { bookingId: response.bookingId, date: '2027-01-19', endMin: hm(16, 45) },
     ]);
-    expect(await freeSlots(AGA, DATE)).toContain(hm(10));
-    expect(await freeSlots(AGA, '2027-01-19')).not.toContain(hm(16));
+    expect(await freeSlots(KINGA, DATE)).toContain(hm(10));
+    expect(await freeSlots(KINGA, '2027-01-19')).not.toContain(hm(16));
   });
 
   it('przesunięcie o 15 minut na własny dotychczasowy czas działa (własne wpisy nie kolidują)', async () => {
     const { response, access } = await booked();
     expect((await reschedule(to(access, hm(10, 15)))).startMin).toBe(hm(10, 15));
     expect((await reschedule(to(access, hm(9, 45)))).startMin).toBe(hm(9, 45));
-    expect((await dayOf(AGA))!.busy).toEqual([
+    expect((await dayOf(KINGA))!.busy).toEqual([
       { startMin: hm(9, 45), endMin: hm(10, 30), kind: 'work', ref: response.bookingId },
     ]);
   });
@@ -498,7 +498,7 @@ describe('rescheduleBooking', () => {
     expect(same.response).toMatchObject({ startMin: hm(10), status: 'confirmed' });
     // „Dowolna osoba" albo jawnie ta sama osoba na ten sam termin — też bez zmiany.
     expect((await run(rescheduleBookingInFirestore, to(access, hm(10), { staffId: null }))).log.changed).toBe(false);
-    expect((await run(rescheduleBookingInFirestore, to(access, hm(10), { staffId: AGA }))).log.changed).toBe(false);
+    expect((await run(rescheduleBookingInFirestore, to(access, hm(10), { staffId: KINGA }))).log.changed).toBe(false);
     expect((await bookingsOf())[0]).toEqual(before);
 
     // Ponowienie po zgubionej odpowiedzi.
@@ -509,7 +509,7 @@ describe('rescheduleBooking', () => {
     expect(second.log.changed).toBe(false);
     expect(second.response).toEqual(first.response);
     expect((await bookingsOf())[0]).toEqual(moved);
-    expect((await dayOf(AGA))!.busy).toHaveLength(1);
+    expect((await dayOf(KINGA))!.busy).toHaveLength(1);
   });
 
   it('zmiana na zajęty termin jest odrzucana, a stara wizyta zostaje nienaruszona', async () => {
@@ -517,7 +517,7 @@ describe('rescheduleBooking', () => {
     await booked({ clientPhone: phone(2), startMin: hm(12) });
     const before = {
       booking: (await bookingsOf()).find((b) => b.id === response.bookingId),
-      day: await dayOf(AGA),
+      day: await dayOf(KINGA),
       clients: await clientsOf(),
     };
     for (const startMin of [hm(12), hm(11, 30), hm(12, 30)]) {
@@ -527,7 +527,7 @@ describe('rescheduleBooking', () => {
       });
     }
     expect((await bookingsOf()).find((b) => b.id === response.bookingId)).toEqual(before.booking);
-    expect(await dayOf(AGA)).toEqual(before.day);
+    expect(await dayOf(KINGA)).toEqual(before.day);
     expect(await clientsOf()).toEqual(before.clients);
     // Styk z cudzą wizytą jest dozwolony.
     expect((await reschedule(to(access, hm(11, 15)))).endMin).toBe(hm(12));
@@ -540,7 +540,7 @@ describe('rescheduleBooking', () => {
     ['poza siatką', { startMin: hm(10, 5) }, 'off_grid'],
     ['przed minimalnym wyprzedzeniem', { date: '2027-01-11', startMin: hm(13) }, 'too_soon'],
     ['za horyzontem', { date: '2027-03-15' }, 'beyond_horizon'],
-    ['osoba, która nie wykonuje usługi', { staffId: KINGA }, 'staff_not_allowed'],
+    ['osoba, która nie wykonuje usługi', { staffId: AGA }, 'staff_not_allowed'],
     ['osoba nieistniejąca', { staffId: 'nikt' }, 'staff_not_allowed'],
   ] as const)('nowy termin: %s → slot_unavailable / %s', async (_name, target, reason) => {
     const { access } = await booked();
@@ -588,7 +588,7 @@ describe('rescheduleBooking', () => {
       code: 'change_not_allowed',
       reason: 'already_cancelled',
     });
-    expect((await dayOf(AGA))!.busy).toEqual([]);
+    expect((await dayOf(KINGA))!.busy).toEqual([]);
   });
 
   it('cena i czas pozostają kopią z chwili rezerwacji, choć salon zmienił usługę', async () => {
@@ -618,7 +618,7 @@ describe('rescheduleBooking', () => {
     });
     const [booking] = await bookingsOf();
     expect(booking).toMatchObject({ priceGr: 12000, bufferAfterMin: 0, endMin: hm(15, 45) });
-    expect((await dayOf(AGA))!.busy).toEqual([
+    expect((await dayOf(KINGA))!.busy).toEqual([
       { startMin: hm(15), endMin: hm(15, 45), kind: 'work', ref: response.bookingId },
     ]);
     // Wariantu może już nie być w usłudze — kopia wystarcza.
@@ -647,7 +647,7 @@ describe('rescheduleBooking', () => {
     const color = await booked({ serviceId: 'koloryzacja', variantId: 'default', startMin: hm(9) });
     await reschedule(to(color.access, hm(13)));
     const ref = color.response.bookingId;
-    expect((await dayOf(AGA))!.busy).toEqual([
+    expect((await dayOf(KINGA))!.busy).toEqual([
       { startMin: hm(13), endMin: hm(13, 30), kind: 'work', ref },
       { startMin: hm(13, 30), endMin: hm(14, 15), kind: 'processing', ref },
       { startMin: hm(14, 15), endMin: hm(14, 45), kind: 'work', ref },
@@ -657,13 +657,13 @@ describe('rescheduleBooking', () => {
     const analiza = await booked({
       serviceId: 'analiza',
       variantId: 'default',
-      staffId: KINGA,
+      staffId: AGA,
       clientPhone: phone(2),
     });
     await booked({
       serviceId: 'wspolna',
       variantId: 'default',
-      staffId: KINGA,
+      staffId: AGA,
       clientPhone: phone(3),
       startMin: hm(15),
     });
@@ -673,7 +673,7 @@ describe('rescheduleBooking', () => {
       reason: 'collision',
     });
     await reschedule(to(analiza.access, hm(13, 15)));
-    expect((await dayOf(KINGA))!.busy.filter((b) => b.ref === analiza.response.bookingId)).toEqual([
+    expect((await dayOf(AGA))!.busy.filter((b) => b.ref === analiza.response.bookingId)).toEqual([
       { startMin: hm(13, 15), endMin: hm(14, 45), kind: 'work', ref: analiza.response.bookingId },
       { startMin: hm(14, 45), endMin: hm(15), kind: 'work', ref: analiza.response.bookingId },
     ]);
@@ -681,29 +681,29 @@ describe('rescheduleBooking', () => {
 
   it('zmiana osoby: wskazana i „dowolna"; dwa dokumenty dni', async () => {
     const shared = { serviceId: 'wspolna', variantId: 'default' };
-    const { response, access } = await booked({ ...shared, staffId: KINGA });
+    const { response, access } = await booked({ ...shared, staffId: AGA });
     const ref = response.bookingId;
 
-    // Jawnie do Agi, ten sam termin.
-    const moved = await reschedule(to(access, hm(10), { staffId: AGA }));
-    expect(moved).toMatchObject({ staffId: AGA, staffName: 'Aga Testowa', startMin: hm(10) });
-    expect((await dayOf(KINGA))!.busy).toEqual([]);
-    expect((await dayOf(AGA))!.busy.map((b) => b.ref)).toEqual([ref]);
-    expect((await bookingsOf())[0]).toMatchObject({ staffId: AGA, staffName: 'Aga Testowa' });
-
-    // Pole pominięte = ta sama osoba (teraz Aga).
-    expect((await reschedule(to(access, hm(11)))).staffId).toBe(AGA);
-
-    // „Dowolna": Aga zajęta o 14:00 przez kogoś innego → serwer wybiera Kingę.
-    await booked({ ...shared, staffId: AGA, clientPhone: phone(2), startMin: hm(14) });
-    const any = await reschedule(to(access, hm(14), { staffId: null }));
-    expect(any).toMatchObject({ staffId: KINGA, staffName: 'Kinga Testowa', startMin: hm(14) });
+    // Jawnie do Kingi, ten sam termin.
+    const moved = await reschedule(to(access, hm(10), { staffId: KINGA }));
+    expect(moved).toMatchObject({ staffId: KINGA, staffName: 'Kinga Testowa', startMin: hm(10) });
+    expect((await dayOf(AGA))!.busy).toEqual([]);
     expect((await dayOf(KINGA))!.busy.map((b) => b.ref)).toEqual([ref]);
-    expect((await dayOf(AGA))!.busy.map((b) => b.ref)).not.toContain(ref);
+    expect((await bookingsOf())[0]).toMatchObject({ staffId: KINGA, staffName: 'Kinga Testowa' });
+
+    // Pole pominięte = ta sama osoba (teraz Kinga).
+    expect((await reschedule(to(access, hm(11)))).staffId).toBe(KINGA);
+
+    // „Dowolna": Kinga zajęta o 14:00 przez kogoś innego → serwer wybiera Agę.
+    await booked({ ...shared, staffId: KINGA, clientPhone: phone(2), startMin: hm(14) });
+    const any = await reschedule(to(access, hm(14), { staffId: null }));
+    expect(any).toMatchObject({ staffId: AGA, staffName: 'Aga Testowa', startMin: hm(14) });
+    expect((await dayOf(AGA))!.busy.map((b) => b.ref)).toEqual([ref]);
+    expect((await dayOf(KINGA))!.busy.map((b) => b.ref)).not.toContain(ref);
 
     // Obie zajęte → kolizja.
-    await booked({ ...shared, staffId: AGA, clientPhone: phone(3), startMin: hm(16) });
-    await booked({ ...shared, staffId: KINGA, clientPhone: phone(4), startMin: hm(16) });
+    await booked({ ...shared, staffId: KINGA, clientPhone: phone(3), startMin: hm(16) });
+    await booked({ ...shared, staffId: AGA, clientPhone: phone(4), startMin: hm(16) });
     expect(await refused(reschedule(to(access, hm(16), { staffId: null })))).toEqual({
       code: 'slot_unavailable',
       reason: 'collision',
@@ -743,7 +743,7 @@ describe('współbieżność zarządzania', () => {
         reason: 'collision',
       });
 
-      const day = (await dayOf(AGA, date))!.busy;
+      const day = (await dayOf(KINGA, date))!.busy;
       if (move.status === 'fulfilled') {
         moves += 1;
         // Moja wizyta jest o 14:00, 9:00 wolne, cudzej rezerwacji nie ma.
@@ -772,7 +772,7 @@ describe('współbieżność zarządzania', () => {
       reschedule({ ...b.access, date: DATE, startMin: hm(15) }),
     ]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
-    const starts = (await dayOf(AGA))!.busy.map((x) => x.startMin);
+    const starts = (await dayOf(KINGA))!.busy.map((x) => x.startMin);
     expect(starts).toHaveLength(2);
     expect(starts).toContain(hm(15));
     expect(starts.includes(hm(9)) !== starts.includes(hm(11))).toBe(true);
@@ -794,7 +794,7 @@ describe('współbieżność zarządzania', () => {
         });
       }
       expect((await get(mine.access)).status).toBe('cancelled');
-      expect((await dayOf(AGA, date))!.busy).toEqual([]);
+      expect((await dayOf(KINGA, date))!.busy).toEqual([]);
       await expectConsistent();
     }
     const cards = await clientsOf();
@@ -825,74 +825,74 @@ describe('zmiana terminu: przypadki brzegowe danych salonu', () => {
   const NOT_ALLOWED = { code: 'slot_unavailable', reason: 'staff_not_allowed' };
 
   it('bieżąca osoba nie wykonuje już usługi: ta sama osoba — odmowa; „dowolna" — przeniesienie do innej', async () => {
-    const { response, access } = await booked({ ...SHARED, staffId: KINGA });
-    await db().doc(paths.service(SALON, 'wspolna')).update({ staffIds: [AGA] });
+    const { response, access } = await booked({ ...SHARED, staffId: AGA });
+    await db().doc(paths.service(SALON, 'wspolna')).update({ staffIds: [KINGA] });
 
     // Pole pominięte i jawnie ta sama osoba: odmowa, wizyta nienaruszona.
-    for (const extra of [{}, { staffId: KINGA }]) {
+    for (const extra of [{}, { staffId: AGA }]) {
       expect(await refused(reschedule({ ...access, date: DATE, startMin: hm(14), ...extra }))).toEqual(NOT_ALLOWED);
     }
-    expect((await bookingsOf())[0]).toMatchObject({ staffId: KINGA, startMin: hm(10) });
-    expect((await dayOf(KINGA))!.busy.map((b) => b.ref)).toEqual([response.bookingId]);
+    expect((await bookingsOf())[0]).toMatchObject({ staffId: AGA, startMin: hm(10) });
+    expect((await dayOf(AGA))!.busy.map((b) => b.ref)).toEqual([response.bookingId]);
     // Odczyt działa i nadal pokazuje, że zmiana jest co do zasady możliwa.
-    expect(await get(access)).toMatchObject({ staffId: KINGA, canReschedule: true });
+    expect(await get(access)).toMatchObject({ staffId: AGA, canReschedule: true });
     // Ten sam termin „bez zmiany" to nadal sukces bez zapisu.
     expect((await run(rescheduleBookingInFirestore, { ...access, date: DATE, startMin: hm(10) })).log.changed).toBe(false);
 
-    // „Dowolna osoba" albo jawnie Aga: wizyta przechodzi do Agi.
+    // „Dowolna osoba" albo jawnie Kinga: wizyta przechodzi do Kingi.
     const moved = await reschedule({ ...access, date: DATE, startMin: hm(14), staffId: null });
-    expect(moved).toMatchObject({ staffId: AGA, staffName: 'Aga Testowa', startMin: hm(14) });
-    expect((await dayOf(KINGA))!.busy).toEqual([]);
-    expect((await dayOf(AGA))!.busy.map((b) => b.ref)).toEqual([response.bookingId]);
+    expect(moved).toMatchObject({ staffId: KINGA, staffName: 'Kinga Testowa', startMin: hm(14) });
+    expect((await dayOf(AGA))!.busy).toEqual([]);
+    expect((await dayOf(KINGA))!.busy.map((b) => b.ref)).toEqual([response.bookingId]);
   });
 
   it('bieżąca osoba jest nieaktywna albo usunięta: ta sama osoba — odmowa; „dowolna" — inna; odwołanie działa', async () => {
-    const first = await booked({ ...SHARED, staffId: KINGA });
-    const second = await booked({ ...SHARED, staffId: KINGA, clientPhone: phone(2), startMin: hm(12) });
-    await db().doc(paths.staff(SALON, KINGA)).update({ active: false });
+    const first = await booked({ ...SHARED, staffId: AGA });
+    const second = await booked({ ...SHARED, staffId: AGA, clientPhone: phone(2), startMin: hm(12) });
+    await db().doc(paths.staff(SALON, AGA)).update({ active: false });
 
     expect(await refused(reschedule({ ...first.access, date: DATE, startMin: hm(14) }))).toEqual(NOT_ALLOWED);
-    expect((await bookingsOf()).map((b) => b.staffId)).toEqual([KINGA, KINGA]);
+    expect((await bookingsOf()).map((b) => b.staffId)).toEqual([AGA, AGA]);
 
     const moved = await reschedule({ ...first.access, date: DATE, startMin: hm(14), staffId: null });
-    expect(moved).toMatchObject({ staffId: AGA, startMin: hm(14) });
-    expect((await dayOf(KINGA))!.busy.map((b) => b.ref)).toEqual([second.response.bookingId]);
+    expect(moved).toMatchObject({ staffId: KINGA, startMin: hm(14) });
+    expect((await dayOf(AGA))!.busy.map((b) => b.ref)).toEqual([second.response.bookingId]);
 
     // Dokument osoby usunięty: to samo.
-    await db().doc(paths.staff(SALON, KINGA)).delete();
+    await db().doc(paths.staff(SALON, AGA)).delete();
     expect(await refused(reschedule({ ...second.access, date: DATE, startMin: hm(15) }))).toEqual(NOT_ALLOWED);
-    expect(await get(second.access)).toMatchObject({ staffId: KINGA, staffName: 'Kinga Testowa' });
+    expect(await get(second.access)).toMatchObject({ staffId: AGA, staffName: 'Aga Testowa' });
     expect((await cancel(second.access)).status).toBe('cancelled');
-    expect((await dayOf(KINGA))!.busy).toEqual([]);
+    expect((await dayOf(AGA))!.busy).toEqual([]);
   });
 
   it('brak dokumentu starego dnia: zmiana się udaje (w tym samym dniu i na inny dzień)', async () => {
     const { response, access } = await booked();
     const ref = response.bookingId;
-    await db().doc(paths.day(SALON, AGA, DATE)).delete();
+    await db().doc(paths.day(SALON, KINGA, DATE)).delete();
 
     // Ten sam dzień: dokument dnia powstaje od nowa z wpisem wizyty.
     expect((await reschedule({ ...access, date: DATE, startMin: hm(14) })).startMin).toBe(hm(14));
-    expect((await dayOf(AGA))!.busy).toEqual([{ startMin: hm(14), endMin: hm(14, 45), kind: 'work', ref }]);
+    expect((await dayOf(KINGA))!.busy).toEqual([{ startMin: hm(14), endMin: hm(14, 45), kind: 'work', ref }]);
 
     // Inny dzień: starego dokumentu nie ma — nie jest tworzony, nowy dzień zajęty.
-    await db().doc(paths.day(SALON, AGA, DATE)).delete();
+    await db().doc(paths.day(SALON, KINGA, DATE)).delete();
     expect(await reschedule({ ...access, date: '2027-01-19', startMin: hm(9) })).toMatchObject({
       date: '2027-01-19',
       startMin: hm(9),
     });
-    expect(await dayOf(AGA, DATE)).toBeUndefined();
-    expect((await dayOf(AGA, '2027-01-19'))!.busy.map((b) => b.ref)).toEqual([ref]);
+    expect(await dayOf(KINGA, DATE)).toBeUndefined();
+    expect((await dayOf(KINGA, '2027-01-19'))!.busy.map((b) => b.ref)).toEqual([ref]);
 
     // Odwołanie przy braku dokumentu dnia też działa.
-    await db().doc(paths.day(SALON, AGA, '2027-01-19')).delete();
+    await db().doc(paths.day(SALON, KINGA, '2027-01-19')).delete();
     expect((await cancel(access)).status).toBe('cancelled');
-    expect(await dayOf(AGA, '2027-01-19')).toBeUndefined();
+    expect(await dayOf(KINGA, '2027-01-19')).toBeUndefined();
   });
 
   it('zepsuty dokument starego dnia: zmiana kończy się błędem serwera i nie zapisuje niczego', async () => {
     const { access } = await booked();
-    const dayRef = db().doc(paths.day(SALON, AGA, DATE));
+    const dayRef = db().doc(paths.day(SALON, KINGA, DATE));
     const good = (await dayRef.get()).data()!;
     const [bookingBefore] = await bookingsOf();
     const clientsBefore = await clientsOf();
@@ -913,7 +913,7 @@ describe('zmiana terminu: przypadki brzegowe danych salonu', () => {
     });
     expect((await bookingsOf())[0]).toEqual(bookingBefore);
     expect(await clientsOf()).toEqual(clientsBefore);
-    expect(await dayOf(AGA, '2027-01-19')).toBeUndefined();
+    expect(await dayOf(KINGA, '2027-01-19')).toBeUndefined();
 
     // Po naprawie indeksu (rebuildDayIndex) zmiana przechodzi.
     await dayRef.set(good);

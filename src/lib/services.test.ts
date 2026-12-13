@@ -203,22 +203,22 @@ describe('osoba wykonująca kategorię', () => {
     order: 1,
     active: true,
   });
-  const staff = [person('aga'), person('kinga')];
+  const staff = [person('kinga'), person('aga')];
 
   it('zwraca osobę, gdy wszystkie usługi kategorii robi ta sama', () => {
-    const services = [service({ id: 'a', staffIds: ['aga'] }), service({ id: 'b', staffIds: ['aga'] })];
-    expect(categoryPerformer(services, staff)?.id).toBe('aga');
+    const services = [service({ id: 'a', staffIds: ['kinga'] }), service({ id: 'b', staffIds: ['kinga'] })];
+    expect(categoryPerformer(services, staff)?.id).toBe('kinga');
   });
 
   it('zwraca null przy różnych osobach albo usłudze dla dwóch osób', () => {
     expect(
       categoryPerformer(
-        [service({ id: 'a', staffIds: ['aga'] }), service({ id: 'b', staffIds: ['kinga'] })],
+        [service({ id: 'a', staffIds: ['kinga'] }), service({ id: 'b', staffIds: ['aga'] })],
         staff
       )
     ).toBeNull();
     expect(
-      categoryPerformer([service({ id: 'a', staffIds: ['aga', 'kinga'] })], staff)
+      categoryPerformer([service({ id: 'a', staffIds: ['kinga', 'aga'] })], staff)
     ).toBeNull();
   });
 

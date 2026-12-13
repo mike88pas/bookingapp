@@ -4,7 +4,7 @@
 
 ## Kontekst
 
-Koleżanka Michała prowadzi Atelier Nouvé (Hair & Style Boutique, Rynek w Krośnie; Kinga — styl i moda, Aga — fryzjerstwo) i chce odejść z Booksy na własny system rezerwacji. Bazą jest `~/bookingapp` — MVP bookingu zrobione w kwietniu 2026 dla Miłosza Kornasiewicza (trener MMA), w którym salon fryzjerski był od początku zaplanowany jako „Faza 4 — beauty".
+Koleżanka Michała prowadzi Atelier Nouvé (Hair & Style Boutique, Rynek w Krośnie; Kinga — fryzjerstwo, Aga — styl i moda) i chce odejść z Booksy na własny system rezerwacji. Bazą jest `~/bookingapp` — MVP bookingu zrobione w kwietniu 2026 dla Miłosza Kornasiewicza (trener MMA), w którym salon fryzjerski był od początku zaplanowany jako „Faza 4 — beauty".
 
 Decyzje Michała (2026-12-11):
 - **D1** Budujemy produkt wielofirmowy; Atelier Nouvé to pierwszy salon.

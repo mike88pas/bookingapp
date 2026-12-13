@@ -21,7 +21,7 @@ Wejście do zadań 5 (typy) i 7 (seed) Sprintu 1. Ulotka salonu wymienia 9 grup 
 
 ## Warianty długości włosów
 
-- Nazwy z odniesieniem do ciała: „Krótkie — do brody", „Średnie — do ramion", „Długie — za ramiona". Czwarty próg tylko, jeśli Aga tak wycenia.
+- Nazwy z odniesieniem do ciała: „Krótkie — do brody", „Średnie — do ramion", „Długie — za ramiona". Czwarty próg tylko, jeśli Kinga tak wycenia.
 - Gęstość nie jest osobną osią: podpowiedź przy wariancie i cena „od".
 - Wariant zmienia czas i cenę; w koloryzacji zmienia nakładanie i wykończenie, a czasu działania nie. Wyjątek: przy odroście zmienia się tylko suszenie.
 - Rezerwacja zapisuje kopię etykiety wariantu, segmentów i ceny z chwili rezerwacji. Zmiana wariantu i wydłużenie trwającej wizyty w panelu — F2.
@@ -50,28 +50,28 @@ Czasy w minutach, zapis segmentów: praca / działanie / praca; trzy wartości t
 
 | Osoba | Kategoria | Usługa | Tryb | Czas |
 |---|---|---|---|---|
-| Aga | Strzyżenia | Strzyżenie damskie z modelowaniem | instant | 45 \| 60 \| 75 |
-| Aga | Strzyżenia | Podcięcie grzywki | instant | 15 |
-| Aga | Strzyżenia | Strzyżenie męskie (do potwierdzenia, czy salon je robi) | instant | 30 |
-| Aga | Koloryzacje | Farbowanie odrostu | instant | 30/45/30 \| 30/45/45 \| 30/45/60 |
-| Aga | Koloryzacje | Koloryzacja całościowa | instant | 30/45/30 \| 45/45/45 \| 60/45/60 |
-| Aga | Koloryzacje | Tonowanie / odświeżenie koloru | instant | 60 \| 75 \| 90 (jeden segment) |
-| Aga | Koloryzacje | Refleksy / balayage | instant (do potwierdzenia) | 90/30/60 \| 120/30/75 \| 150/30/90 |
-| Aga | Koloryzacje | Odświeżenie blondu (odrost z tonowaniem) | instant (do potwierdzenia) | 45/45/60 \| 45/45/75 \| 45/45/90 |
-| Aga | Koloryzacje | Koloryzacja ze strzyżeniem | instant | jak koloryzacja całościowa, ostatni segment +30 |
-| Aga | Koloryzacje | Korekta koloru / dekoloryzacja | request | bez czasu |
-| Aga | Koloryzacje | Konsultacja koloru | instant | 30 |
-| Aga | Pielęgnacja i regeneracja | Zabieg regenerujący z modelowaniem | instant | 60 \| 75 \| 90 |
-| Aga | Hair Spa | Rytuał Hair Spa | instant | 75 \| 90 \| 90 |
-| Aga | Przedłużanie | Konsultacja przed przedłużaniem | instant | 30 |
-| Aga | Przedłużanie | Przedłużanie — zakładanie | request | bez czasu |
-| Aga | Przedłużanie | Przedłużanie — podciągnięcie / zdjęcie | request | bez czasu |
-| Kinga | Analizy | Analiza kolorystyczna | instant | 90 + bufor 15 |
-| Kinga | Analizy | Analiza sylwetki | instant | 90 + bufor 15 |
-| Kinga | Stylizacje | Konsultacja stylu (w salonie) | instant | 60 |
-| Kinga | Stylizacje | Kapsuła garderoby | request | bez czasu |
-| Kinga | Metamorfozy | Konsultacja przed metamorfozą | instant | 30 |
-| Kinga | Metamorfozy | Metamorfoza wizerunkowa | request | bez czasu |
+| Kinga | Strzyżenia | Strzyżenie damskie z modelowaniem | instant | 45 \| 60 \| 75 |
+| Kinga | Strzyżenia | Podcięcie grzywki | instant | 15 |
+| Kinga | Strzyżenia | Strzyżenie męskie (do potwierdzenia, czy salon je robi) | instant | 30 |
+| Kinga | Koloryzacje | Farbowanie odrostu | instant | 30/45/30 \| 30/45/45 \| 30/45/60 |
+| Kinga | Koloryzacje | Koloryzacja całościowa | instant | 30/45/30 \| 45/45/45 \| 60/45/60 |
+| Kinga | Koloryzacje | Tonowanie / odświeżenie koloru | instant | 60 \| 75 \| 90 (jeden segment) |
+| Kinga | Koloryzacje | Refleksy / balayage | instant (do potwierdzenia) | 90/30/60 \| 120/30/75 \| 150/30/90 |
+| Kinga | Koloryzacje | Odświeżenie blondu (odrost z tonowaniem) | instant (do potwierdzenia) | 45/45/60 \| 45/45/75 \| 45/45/90 |
+| Kinga | Koloryzacje | Koloryzacja ze strzyżeniem | instant | jak koloryzacja całościowa, ostatni segment +30 |
+| Kinga | Koloryzacje | Korekta koloru / dekoloryzacja | request | bez czasu |
+| Kinga | Koloryzacje | Konsultacja koloru | instant | 30 |
+| Kinga | Pielęgnacja i regeneracja | Zabieg regenerujący z modelowaniem | instant | 60 \| 75 \| 90 |
+| Kinga | Hair Spa | Rytuał Hair Spa | instant | 75 \| 90 \| 90 |
+| Kinga | Przedłużanie | Konsultacja przed przedłużaniem | instant | 30 |
+| Kinga | Przedłużanie | Przedłużanie — zakładanie | request | bez czasu |
+| Kinga | Przedłużanie | Przedłużanie — podciągnięcie / zdjęcie | request | bez czasu |
+| Aga | Analizy | Analiza kolorystyczna | instant | 90 + bufor 15 |
+| Aga | Analizy | Analiza sylwetki | instant | 90 + bufor 15 |
+| Aga | Stylizacje | Konsultacja stylu (w salonie) | instant | 60 |
+| Aga | Stylizacje | Kapsuła garderoby | request | bez czasu |
+| Aga | Metamorfozy | Konsultacja przed metamorfozą | instant | 30 |
+| Aga | Metamorfozy | Metamorfoza wizerunkowa | request | bez czasu |
 
 Butik Vintage Premium jest poza modelem usług — tylko treść na stronie.
 
@@ -84,23 +84,23 @@ Butik Vintage Premium jest poza modelem usług — tylko treść na stronie.
 - Icebox: formularz zapytania ze zdjęciem włosów, okna godzin per usługa (światło dzienne), `locationType` i czas dojazdu.
 - Notatki o alergiach to dane o zdrowiu wpisywane przez personel — podstawa prawna i zgoda do ujęcia w umowie powierzenia.
 
-## Pytania do Kingi i Agi
+## Pytania do Agi i Kingi
 
-1. Czy Kinga to styl i moda, a Aga fryzjerstwo? Czy któraś usługa jest wspólna?
+1. Czy Aga to styl i moda, a Kinga fryzjerstwo? Czy któraś usługa jest wspólna?
 2. Pełna lista usług z czasami i cenami. Czy rozbicie z tabeli odpowiada temu, co jest na Booksy?
-3. Aga: ile progów długości stosujesz i jak je nazywasz? Czy gęstość liczysz osobno?
-4. Aga: ile trwa nakładanie, działanie i wykończenie przy odroście, całości, balayage i odświeżeniu blondu?
-5. Aga: czy w czasie działania farby faktycznie przyjmujesz drugą klientkę? Na jakie usługi?
-6. Aga: czy cena koloryzacji zawiera mycie, modelowanie i podcięcie końcówek?
-7. Aga: czy balayage i blond nowa klientka może zarezerwować sama, czy tylko po konsultacji?
+3. Kinga: ile progów długości stosujesz i jak je nazywasz? Czy gęstość liczysz osobno?
+4. Kinga: ile trwa nakładanie, działanie i wykończenie przy odroście, całości, balayage i odświeżeniu blondu?
+5. Kinga: czy w czasie działania farby faktycznie przyjmujesz drugą klientkę? Na jakie usługi?
+6. Kinga: czy cena koloryzacji zawiera mycie, modelowanie i podcięcie końcówek?
+7. Kinga: czy balayage i blond nowa klientka może zarezerwować sama, czy tylko po konsultacji?
 8. Czy konsultacje są płatne i ile trwają?
-9. Aga: czy strzyżesz mężczyzn i dzieci? Czy robisz samo modelowanie, upięcia, keratynę?
-10. Aga: czy podciągnięcie przedłużanych włosów stała klientka może rezerwować sama?
-11. Aga: czy wymagasz próby uczuleniowej przed pierwszą koloryzacją?
-12. Kinga: ile trwają analizy? Robisz je także w parach albo jako pakiet kolor + sylwetka?
-13. Kinga: czy analiza kolorystyczna wymaga światła dziennego (ograniczenie godzin zimą)?
-14. Kinga: czy po analizie potrzebujesz czasu na opracowanie materiałów?
-15. Kinga: co dokładnie kryje się pod „stylizacje i kapsuły garderoby"? Co odbywa się w salonie, a co u klientki lub w sklepach?
+9. Kinga: czy strzyżesz mężczyzn i dzieci? Czy robisz samo modelowanie, upięcia, keratynę?
+10. Kinga: czy podciągnięcie przedłużanych włosów stała klientka może rezerwować sama?
+11. Kinga: czy wymagasz próby uczuleniowej przed pierwszą koloryzacją?
+12. Aga: ile trwają analizy? Robisz je także w parach albo jako pakiet kolor + sylwetka?
+13. Aga: czy analiza kolorystyczna wymaga światła dziennego (ograniczenie godzin zimą)?
+14. Aga: czy po analizie potrzebujesz czasu na opracowanie materiałów?
+15. Aga: co dokładnie kryje się pod „stylizacje i kapsuły garderoby"? Co odbywa się w salonie, a co u klientki lub w sklepach?
 16. Metamorfoza: z jakich etapów się składa i czy zawsze uczestniczycie obie?
 17. Ile czasu potrzebujecie między klientkami na sprzątanie stanowiska? Macie stałą przerwę w ciągu dnia?
 18. Dni pracy: czy sobota jest pracująca? Czy godziny obu osób są takie same?
@@ -117,13 +117,13 @@ Powstały po przeglądzie gotowego flow rezerwacji przez Stylistkę QA. Do odpow
 4. Na ile tygodni naprzód otwieracie kalendarz? Przyjęliśmy 2 miesiące.
 5. Godzina 18:00 to wyjście ostatniej klientki czy ostatnie rozpoczęcie wizyty?
 6. Czy wizyta może zacząć się o dowolnym kwadransie (np. 14:15), czy tylko o pełnej godzinie i wpół, żeby nie robiły się dziury?
-7. Aga: jakie usługi klientki najczęściej biorą razem (np. odrost + strzyżenie, strzyżenie + pielęgnacja)?
-8. Aga: czym różni się zabieg regenerujący od Hair Spa? Jedno zdanie o każdym. Mogą być w jednej grupie na liście?
-9. Aga: czy tonowanie po rozjaśnianiu wchodzi w czas i cenę balayage i blondu, czy to osobna pozycja?
-10. Aga: jak klientka ma przyjść na koloryzację — włosy umyte czy nie? Ma coś przynieść (zdjęcia)?
-11. Aga: czy klientka z alergią na farbę albo w ciąży ma Was uprzedzić przed wizytą? Jak?
-12. Kinga: co przygotować na analizę sylwetki i konsultację stylu (strój, zdjęcia ubrań)?
-13. Kinga: czy Analizy, Stylizacje i Metamorfozy mogą być na liście jedną grupą „Styl i wizerunek"?
+7. Kinga: jakie usługi klientki najczęściej biorą razem (np. odrost + strzyżenie, strzyżenie + pielęgnacja)?
+8. Kinga: czym różni się zabieg regenerujący od Hair Spa? Jedno zdanie o każdym. Mogą być w jednej grupie na liście?
+9. Kinga: czy tonowanie po rozjaśnianiu wchodzi w czas i cenę balayage i blondu, czy to osobna pozycja?
+10. Kinga: jak klientka ma przyjść na koloryzację — włosy umyte czy nie? Ma coś przynieść (zdjęcia)?
+11. Kinga: czy klientka z alergią na farbę albo w ciąży ma Was uprzedzić przed wizytą? Jak?
+12. Aga: co przygotować na analizę sylwetki i konsultację stylu (strój, zdjęcia ubrań)?
+13. Aga: czy Analizy, Stylizacje i Metamorfozy mogą być na liście jedną grupą „Styl i wizerunek"?
 14. Wystarczy Wam imię i telefon klientki, czy chcecie też nazwisko?
 15. Jak można u Was płacić: gotówka, karta, BLIK?
 16. Jaki numer podać klientkom do odwołań na ostatnią chwilę? Wolicie telefon, SMS czy Instagram? Odbieracie w trakcie pracy?
@@ -131,6 +131,6 @@ Powstały po przeglądzie gotowego flow rezerwacji przez Stylistkę QA. Do odpow
 18. Gdzie najlepiej zaparkować i jak trafić do wejścia? Jedno zdanie do potwierdzenia wizyty.
 19. Sprzedajecie vouchery? Mają być widoczne na stronie?
 20. Jak chcecie się dowiadywać o nowej rezerwacji i odwołaniu (SMS, e-mail)? Która z Was?
-21. Aga: czy przy rozjaśnianiu (balayage, blond) możesz w czasie działania przyjąć inną klientkę, czy jesteś wtedy zajęta?
+21. Kinga: czy przy rozjaśnianiu (balayage, blond) możesz w czasie działania przyjąć inną klientkę, czy jesteś wtedy zajęta?
 
 Propozycje Stylistki QA, które te pytania rozstrzygną: odwołanie online zawsze do startu wizyty zamiast do 24 h, z oznaczeniem jako późne (1, 2); limit 5 zamiast 3 wizyt na numer (3); starty co 30 minut zamiast co 15 (6); odrost ze strzyżeniem jako osobna usługa (7); połączenie „Pielęgnacji i regeneracji" z „Hair Spa" (8) oraz Analiz, Stylizacji i Metamorfoz w „Styl i wizerunek" (13); balayage i odświeżenie blondu jako jeden segment pracy (9, 21). Bez osobnego pytania w tej turze zostają: bufor po usługach fryzjerskich (pytanie 17 pierwszej tury), czwarty próg długości włosów dla koloru (pytanie 3 pierwszej tury) oraz ceny, o które trzeba poprosić przed startem.

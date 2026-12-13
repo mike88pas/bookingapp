@@ -8,7 +8,7 @@ import { BookingConfigError } from '../src/booking/errors';
 import type { BookingErrorDetails } from '../src/booking/errors';
 import { clientIdFor, hashManageToken } from '../src/booking/identifiers';
 import {
-  AGA,
+  KINGA,
   book,
   bookingsOf,
   call,
@@ -24,7 +24,7 @@ import {
   hm,
   INACTIVE_STAFF,
   KEY,
-  KINGA,
+  AGA,
   LIMITS,
   NOW,
   OTHER_SALON,
@@ -75,8 +75,8 @@ describe('udana rezerwacja', () => {
     expect(response).toEqual({
       bookingId: expect.stringMatching(/^[0-9a-f]{32}$/),
       manageToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
-      staffId: AGA,
-      staffName: 'Aga Testowa',
+      staffId: KINGA,
+      staffName: 'Kinga Testowa',
       serviceId: 'strzyzenie',
       serviceName: 'Strzyżenie testowe',
       variantId: 'short',
@@ -98,8 +98,8 @@ describe('udana rezerwacja', () => {
     expect(booking).toEqual({
       id: response.bookingId,
       tenantId: SALON,
-      staffId: AGA,
-      staffName: 'Aga Testowa',
+      staffId: KINGA,
+      staffName: 'Kinga Testowa',
       clientId,
       clientName: 'Testowa Alicja',
       clientPhone: '+48500000001',
@@ -131,10 +131,10 @@ describe('udana rezerwacja', () => {
     expect((await db().doc(paths.booking(SALON, response.bookingId)).get()).exists).toBe(true);
 
     // --- dokument dnia: bez danych osobowych ---
-    const day = await dayOf(AGA);
+    const day = await dayOf(KINGA);
     expect(day).toEqual({
       date: DATE,
-      staffId: AGA,
+      staffId: KINGA,
       busy: [{ startMin: hm(10), endMin: hm(10, 45), kind: 'work', ref: response.bookingId }],
       updatedAt: expect.any(Timestamp),
     });
@@ -180,7 +180,7 @@ describe('udana rezerwacja', () => {
       startAt: 0,
     } as unknown as Model.CreateBookingRequest);
 
-    expect(response).toMatchObject({ priceGr: 12000, endMin: hm(10, 45), staffName: 'Aga Testowa' });
+    expect(response).toMatchObject({ priceGr: 12000, endMin: hm(10, 45), staffName: 'Kinga Testowa' });
     const [booking] = await bookingsOf();
     expect(booking).toMatchObject({
       id: response.bookingId,
@@ -188,7 +188,7 @@ describe('udana rezerwacja', () => {
       priceType: 'fixed',
       endMin: hm(10, 45),
       serviceName: 'Strzyżenie testowe',
-      staffName: 'Aga Testowa',
+      staffName: 'Kinga Testowa',
       status: 'confirmed',
       source: 'online',
       clientId: clientIdFor(SALON, '+48500000001', KEY),
@@ -210,7 +210,7 @@ describe('udana rezerwacja', () => {
 
   it('zwraca preVisitNote usługi i termin bezpłatnego odwołania z limitów salonu', async () => {
     const response = await book(
-      request({ serviceId: 'analiza', variantId: 'default', staffId: KINGA, startMin: hm(14) }),
+      request({ serviceId: 'analiza', variantId: 'default', staffId: AGA, startMin: hm(14) }),
     );
     expect(response.preVisitNote).toBe('Przyjdź bez makijażu.');
     expect(response.freeCancelUntilMs).toBe(
@@ -398,7 +398,7 @@ describe('odmowy: termin', () => {
     ['dziś rano — w przeszłości', { date: '2027-01-11', startMin: hm(9) }, 'too_soon'],
     ['wczoraj', { date: '2027-01-08', startMin: hm(10) }, 'too_soon'],
     ['dzień za horyzontem (61. dzień)', { date: '2027-03-13' }, 'beyond_horizon'],
-    ['osoba nie wykonuje tej usługi', { staffId: KINGA }, 'staff_not_allowed'],
+    ['osoba nie wykonuje tej usługi', { staffId: AGA }, 'staff_not_allowed'],
     ['osoba nie istnieje', { staffId: 'nikt' }, 'staff_not_allowed'],
     ['osoba z innego salonu', { staffId: 'obca-osoba' }, 'staff_not_allowed'],
   ] as const)('%s → slot_unavailable / %s', async (_name, overrides, reason) => {
@@ -434,11 +434,11 @@ describe('odmowy: termin', () => {
 
   it('wyjątek zamykający dzień i wyjątek ze zmienionymi godzinami', async () => {
     const d = db();
-    await d.doc(paths.exception(SALON, AGA, DATE)).set({ date: DATE, type: 'closed' });
+    await d.doc(paths.exception(SALON, KINGA, DATE)).set({ date: DATE, type: 'closed' });
     expect(await refusal(request())).toEqual({ code: 'slot_unavailable', reason: 'outside_hours' });
 
     await d
-      .doc(paths.exception(SALON, AGA, DATE))
+      .doc(paths.exception(SALON, KINGA, DATE))
       .set({ date: DATE, type: 'custom', ranges: [{ startMin: hm(12), endMin: hm(15) }] });
     expect(await refusal(request())).toEqual({ code: 'slot_unavailable', reason: 'outside_hours' });
     await book(request({ startMin: hm(12) }), {});
@@ -446,32 +446,32 @@ describe('odmowy: termin', () => {
 
   it('zepsuty grafik albo wyjątek → invalid_schedule; brak grafiku → outside_hours', async () => {
     const d = db();
-    await d.doc(paths.weeklyAvailability(SALON, AGA)).set({ days: { fri: 'cały dzień' } });
+    await d.doc(paths.weeklyAvailability(SALON, KINGA)).set({ days: { fri: 'cały dzień' } });
     expect(await refusal(request())).toEqual({ code: 'slot_unavailable', reason: 'invalid_schedule' });
 
-    await d.doc(paths.weeklyAvailability(SALON, AGA)).set(WEEKLY);
+    await d.doc(paths.weeklyAvailability(SALON, KINGA)).set(WEEKLY);
     // Wyjątek z inną datą w środku niż w ścieżce.
-    await d.doc(paths.exception(SALON, AGA, DATE)).set({ date: '2027-01-14', type: 'closed' });
+    await d.doc(paths.exception(SALON, KINGA, DATE)).set({ date: '2027-01-14', type: 'closed' });
     expect(await refusal(request())).toEqual({ code: 'slot_unavailable', reason: 'invalid_schedule' });
 
-    await d.doc(paths.exception(SALON, AGA, DATE)).delete();
-    await d.doc(paths.weeklyAvailability(SALON, AGA)).delete();
+    await d.doc(paths.exception(SALON, KINGA, DATE)).delete();
+    await d.doc(paths.weeklyAvailability(SALON, KINGA)).delete();
     expect(await refusal(request())).toEqual({ code: 'slot_unavailable', reason: 'outside_hours' });
     expect(await countDocs()).toEqual(EMPTY);
   });
 
   it('blokada z panelu w dokumencie dnia koliduje z rezerwacją online', async () => {
     await db()
-      .doc(paths.day(SALON, AGA, DATE))
+      .doc(paths.day(SALON, KINGA, DATE))
       .set({
         date: DATE,
-        staffId: AGA,
+        staffId: KINGA,
         busy: [{ startMin: hm(10, 30), endMin: hm(11), kind: 'block', ref: 'blokada-1' }],
       });
     expect(await refusal(request())).toEqual({ code: 'slot_unavailable', reason: 'collision' });
     // Wpisy, których nie zrobiła ta funkcja, zostają w dokumencie dnia nietknięte.
     const response = await book(request({ startMin: hm(11) }));
-    expect((await dayOf(AGA))!.busy).toEqual([
+    expect((await dayOf(KINGA))!.busy).toEqual([
       { startMin: hm(10, 30), endMin: hm(11), kind: 'block', ref: 'blokada-1' },
       { startMin: hm(11), endMin: hm(11, 45), kind: 'work', ref: response.bookingId },
     ]);
@@ -528,7 +528,7 @@ describe('odmowy: usługa i salon', () => {
       'dokument bez wariantów': { variants: 'brak' },
     };
     await db().doc(paths.service(SALON, 'wspolna')).update(broken[name]);
-    for (const staffId of [AGA, null]) {
+    for (const staffId of [KINGA, null]) {
       const details = await refusal(
         request({ serviceId: 'wspolna', variantId: 'default', staffId }),
       );
@@ -556,10 +556,10 @@ describe('odmowy: usługa i salon', () => {
 
     // Indeks dnia, którego nie da się odczytać: odmowa zamiast zgadywania, co jest wolne.
     for (const busy of ['zajęte', [{ startMin: hm(11), endMin: hm(10), kind: 'work', ref: 'x' }], [null]]) {
-      await d.doc(paths.day(SALON, AGA, DATE)).set({ date: DATE, staffId: AGA, busy });
+      await d.doc(paths.day(SALON, KINGA, DATE)).set({ date: DATE, staffId: KINGA, busy });
       await expect(call(request())).rejects.toBeInstanceOf(BookingConfigError);
     }
-    await d.doc(paths.day(SALON, AGA, DATE)).delete();
+    await d.doc(paths.day(SALON, KINGA, DATE)).delete();
     expect(await countDocs()).toEqual(EMPTY);
   });
 });
@@ -571,37 +571,37 @@ describe('dowolna osoba (staffId: null)', () => {
 
   it('przy dwóch wolnych osobach wybiera tę z mniejszym `order`, potem drugą, potem odmawia', async () => {
     const first = await book(any());
-    expect(first).toMatchObject({ staffId: KINGA, staffName: 'Kinga Testowa' });
+    expect(first).toMatchObject({ staffId: AGA, staffName: 'Aga Testowa' });
 
     const second = await book(any({ clientPhone: phone(2) }));
-    expect(second).toMatchObject({ staffId: AGA, staffName: 'Aga Testowa' });
+    expect(second).toMatchObject({ staffId: KINGA, staffName: 'Kinga Testowa' });
 
     expect(await refusal(any({ clientPhone: phone(3) }))).toEqual({
       code: 'slot_unavailable',
       reason: 'collision',
     });
-    expect((await dayOf(KINGA))!.busy.map((b) => b.ref)).toEqual([first.bookingId]);
-    expect((await dayOf(AGA))!.busy.map((b) => b.ref)).toEqual([second.bookingId]);
+    expect((await dayOf(AGA))!.busy.map((b) => b.ref)).toEqual([first.bookingId]);
+    expect((await dayOf(KINGA))!.busy.map((b) => b.ref)).toEqual([second.bookingId]);
     expect(await countDocs()).toEqual({ bookings: 2, clients: 2, days: 2 });
   });
 
   it('wybiera osobę z mniejszą liczbą minut pracy w tym dniu', async () => {
-    // Kinga ma już 90 min analizy rano — termin 14:00 dostaje Aga, choć ma większe `order`.
-    await book(request({ serviceId: 'analiza', variantId: 'default', staffId: KINGA, startMin: hm(9) }));
+    // Aga ma już 90 min analizy rano — termin 14:00 dostaje Kinga, choć ma większe `order`.
+    await book(request({ serviceId: 'analiza', variantId: 'default', staffId: AGA, startMin: hm(9) }));
     const response = await book(any({ clientPhone: phone(2), startMin: hm(14) }));
-    expect(response.staffId).toBe(AGA);
+    expect(response.staffId).toBe(KINGA);
   });
 
   it('pomija osobę zajętą w tym terminie', async () => {
-    await book(request({ serviceId: 'wspolna', variantId: 'default', staffId: KINGA }));
+    await book(request({ serviceId: 'wspolna', variantId: 'default', staffId: AGA }));
     const response = await book(any({ clientPhone: phone(2) }));
-    expect(response.staffId).toBe(AGA);
+    expect(response.staffId).toBe(KINGA);
   });
 
   it('pomija osobę nieaktywną i osobę z zamkniętym dniem', async () => {
-    await db().doc(paths.exception(SALON, KINGA, DATE)).set({ date: DATE, type: 'closed' });
+    await db().doc(paths.exception(SALON, AGA, DATE)).set({ date: DATE, type: 'closed' });
     const response = await book(any({ serviceId: 'z-nieaktywna' }));
-    expect(response.staffId).toBe(AGA);
+    expect(response.staffId).toBe(KINGA);
     // Nieaktywna jest wolna, ale nie jest kandydatką: drugi termin już nie przechodzi.
     expect(await refusal(any({ serviceId: 'z-nieaktywna', clientPhone: phone(2) }))).toEqual({
       code: 'slot_unavailable',
@@ -813,7 +813,7 @@ describe('usługa na osi czasu', () => {
     expect(response).toMatchObject({ startMin: hm(9), endMin: hm(10, 45), priceGr: 25000, priceType: 'from' });
 
     const ref = response.bookingId;
-    expect((await dayOf(AGA))!.busy).toEqual([
+    expect((await dayOf(KINGA))!.busy).toEqual([
       { startMin: hm(9), endMin: hm(9, 30), kind: 'work', ref },
       { startMin: hm(9, 30), endMin: hm(10, 15), kind: 'processing', ref },
       { startMin: hm(10, 15), endMin: hm(10, 45), kind: 'work', ref },
@@ -835,13 +835,13 @@ describe('usługa na osi czasu', () => {
 
   it('bufor po wizycie zajmuje osobę: wpis work po końcu, następna wizyta dopiero po buforze', async () => {
     const analiza = (overrides: Record<string, unknown>) =>
-      request({ serviceId: 'analiza', variantId: 'default', staffId: KINGA, ...overrides });
+      request({ serviceId: 'analiza', variantId: 'default', staffId: AGA, ...overrides });
 
     const response = await book(analiza({ startMin: hm(10) }));
     // Klientka widzi koniec bez buforu.
     expect(response.endMin).toBe(hm(11, 30));
     const ref = response.bookingId;
-    expect((await dayOf(KINGA))!.busy).toEqual([
+    expect((await dayOf(AGA))!.busy).toEqual([
       { startMin: hm(10), endMin: hm(11, 30), kind: 'work', ref },
       { startMin: hm(11, 30), endMin: hm(11, 45), kind: 'work', ref },
     ]);
@@ -854,7 +854,7 @@ describe('usługa na osi czasu', () => {
       code: 'slot_unavailable',
       reason: 'collision',
     });
-    const wspolna = { serviceId: 'wspolna', variantId: 'default', staffId: KINGA };
+    const wspolna = { serviceId: 'wspolna', variantId: 'default', staffId: AGA };
     await book(request({ ...wspolna, clientPhone: phone(2), startMin: hm(11, 45) }));
 
     // Bufor NOWEJ wizyty też musi się zmieścić: przy wizycie 15:00–16:00 analiza 13:30–15:00
@@ -869,10 +869,10 @@ describe('usługa na osi czasu', () => {
 
   it('bufor może wyjść poza godzinę zamknięcia, wizyta nie', async () => {
     const response = await book(
-      request({ serviceId: 'analiza', variantId: 'default', staffId: KINGA, startMin: hm(16, 30) }),
+      request({ serviceId: 'analiza', variantId: 'default', staffId: AGA, startMin: hm(16, 30) }),
     );
     expect(response.endMin).toBe(hm(18));
-    expect((await dayOf(KINGA))!.busy.at(-1)).toEqual({
+    expect((await dayOf(AGA))!.busy.at(-1)).toEqual({
       startMin: hm(18),
       endMin: hm(18, 15),
       kind: 'work',
@@ -883,7 +883,7 @@ describe('usługa na osi czasu', () => {
         request({
           serviceId: 'analiza',
           variantId: 'default',
-          staffId: KINGA,
+          staffId: AGA,
           startMin: hm(16, 45),
           clientPhone: phone(2),
         }),
@@ -896,7 +896,7 @@ describe('usługa na osi czasu', () => {
     for (const [i, startMin] of order.entries()) {
       await book(request({ startMin, clientPhone: phone(i + 1) }));
     }
-    expect((await dayOf(AGA))!.busy.map((b) => b.startMin)).toEqual([hm(9), hm(10, 30), hm(12), hm(15)]);
+    expect((await dayOf(KINGA))!.busy.map((b) => b.startMin)).toEqual([hm(9), hm(10, 30), hm(12), hm(15)]);
   });
 });
 
@@ -907,7 +907,7 @@ describe('idempotencja', () => {
     const first = await call(raw);
     expect(first.replayed).toBe(false);
     const before = await countDocs();
-    const dayBefore = await dayOf(AGA);
+    const dayBefore = await dayOf(KINGA);
     const [bookingBefore] = await bookingsOf();
 
     const second = await call(raw);
@@ -918,7 +918,7 @@ describe('idempotencja', () => {
     expect(third.response).toEqual(first.response);
 
     expect(await countDocs()).toEqual(before);
-    expect(await dayOf(AGA)).toEqual(dayBefore);
+    expect(await dayOf(KINGA)).toEqual(dayBefore);
     expect((await bookingsOf())[0]).toEqual(bookingBefore);
     expect((await clientsOf())[0].upcomingBookings).toHaveLength(1);
   });
@@ -929,7 +929,7 @@ describe('idempotencja', () => {
     expect(new Set(outcomes.map((o) => JSON.stringify(o.response))).size).toBe(1);
     expect(outcomes.filter((o) => !o.replayed)).toHaveLength(1);
     expect(await countDocs()).toEqual({ bookings: 1, clients: 1, days: 1 });
-    expect((await dayOf(AGA))!.busy).toHaveLength(1);
+    expect((await dayOf(KINGA))!.busy).toHaveLength(1);
     expect((await clientsOf())[0].upcomingBookings).toHaveLength(1);
   });
 
@@ -966,7 +966,7 @@ describe('idempotencja', () => {
     // Stan po przyszłym `cancelBooking` (zadanie 5): rezerwacja odwołana, termin i karta zwolnione.
     const d = db();
     await d.doc(paths.booking(SALON, bookingId)).update({ status: 'cancelled' });
-    await d.doc(paths.day(SALON, AGA, DATE)).delete();
+    await d.doc(paths.day(SALON, KINGA, DATE)).delete();
     const [client] = await clientsOf();
     await d.doc(paths.client(SALON, client.id)).update({ upcomingBookings: [] });
 
@@ -976,7 +976,7 @@ describe('idempotencja', () => {
   });
 
   it('ten sam klucz z innym terminem, usługą, wariantem albo osobą jest odrzucany, a wizyta zostaje', async () => {
-    const raw = request({ serviceId: 'wspolna', variantId: 'default', staffId: KINGA });
+    const raw = request({ serviceId: 'wspolna', variantId: 'default', staffId: AGA });
     const first = await book(raw);
     const before = await countDocs();
     const invalidKey = { code: 'validation', field: 'idempotencyKey', issue: 'invalid' };
@@ -985,12 +985,12 @@ describe('idempotencja', () => {
     expect(await refusal({ ...raw, date: '2027-01-18' })).toEqual(invalidKey);
     expect(await refusal({ ...raw, serviceId: 'analiza' })).toEqual(invalidKey);
     expect(await refusal({ ...raw, variantId: 'inny' })).toEqual(invalidKey);
-    expect(await refusal({ ...raw, staffId: AGA })).toEqual(invalidKey);
+    expect(await refusal({ ...raw, staffId: KINGA })).toEqual(invalidKey);
 
     // „Dowolna osoba" pasuje do osoby, która została przypisana.
     expect((await call({ ...raw, staffId: null })).response).toEqual(first);
     expect(await countDocs()).toEqual(before);
-    expect((await bookingsOf())[0]).toMatchObject({ startMin: hm(10), date: DATE, staffId: KINGA });
+    expect((await bookingsOf())[0]).toMatchObject({ startMin: hm(10), date: DATE, staffId: AGA });
   });
 
   it('po rozpoczęciu wizyty ponowienie nie wydaje już tokenu', async () => {
@@ -1031,36 +1031,36 @@ describe('zepsuty indeks dnia', () => {
       .set({ date: DATE, staffId, busy: [{ startMin: hm(11), endMin: hm(10), kind: 'work', ref: 'x' }] });
 
   it('„dowolna osoba": kandydatka z zepsutym dniem jest pomijana z ostrzeżeniem bez danych osobowych', async () => {
-    await breakDay(KINGA);
+    await breakDay(AGA);
     const warnings: [string, Record<string, unknown>][] = [];
     const outcome = await call(any(), { warn: (event, fields) => warnings.push([event, fields]) });
-    // Bez zepsutego indeksu wygrałaby Kinga (mniejsze `order`).
-    expect(outcome.response.staffId).toBe(AGA);
+    // Bez zepsutego indeksu wygrałaby Aga (mniejsze `order`).
+    expect(outcome.response.staffId).toBe(KINGA);
     expect(warnings).toEqual([
-      ['day_index_invalid', { tenantId: SALON, staffId: KINGA, date: DATE }],
+      ['day_index_invalid', { tenantId: SALON, staffId: AGA, date: DATE }],
     ]);
     // Zepsutego dokumentu nikt nie „naprawia" po cichu.
-    expect((await dayOf(KINGA))!.busy).toEqual([
+    expect((await dayOf(AGA))!.busy).toEqual([
       { startMin: hm(11), endMin: hm(10), kind: 'work', ref: 'x' },
     ]);
-    await db().doc(paths.day(SALON, KINGA, DATE)).delete();
+    await db().doc(paths.day(SALON, AGA, DATE)).delete();
   });
 
   it('osoba wskazana albo jedyna kandydatka z zepsutym dniem → błąd serwera', async () => {
-    await breakDay(KINGA);
+    await breakDay(AGA);
     await expect(
-      call(request({ serviceId: 'wspolna', variantId: 'default', staffId: KINGA })),
+      call(request({ serviceId: 'wspolna', variantId: 'default', staffId: AGA })),
     ).rejects.toBeInstanceOf(BookingConfigError);
-    // `analiza` wykonuje tylko Kinga.
+    // `analiza` wykonuje tylko Aga.
     await expect(
       call(request({ serviceId: 'analiza', variantId: 'default', staffId: null })),
     ).rejects.toBeInstanceOf(BookingConfigError);
     // Obie kandydatki zepsute.
-    await breakDay(AGA);
+    await breakDay(KINGA);
     await expect(call(any())).rejects.toBeInstanceOf(BookingConfigError);
     expect(await countDocs()).toMatchObject({ bookings: 0, clients: 0 });
-    await db().doc(paths.day(SALON, KINGA, DATE)).delete();
     await db().doc(paths.day(SALON, AGA, DATE)).delete();
+    await db().doc(paths.day(SALON, KINGA, DATE)).delete();
   });
 
   it('zepsute wpisy upcomingBookings są zgłaszane liczbą, bez danych klientki', async () => {
@@ -1117,7 +1117,7 @@ describe('współbieżność', () => {
 
     // Dokument dnia zawiera przedziały dokładnie jednej wizyty — zwycięskiej.
     const winner = successes[0].response;
-    expect((await dayOf(AGA))!.busy).toEqual([
+    expect((await dayOf(KINGA))!.busy).toEqual([
       { startMin: hm(10), endMin: hm(10, 45), kind: 'work', ref: winner.bookingId },
     ]);
     // Jedna rezerwacja i jedna karta (przegrane próby nie zostawiają kart klientek).
@@ -1145,7 +1145,7 @@ describe('współbieżność', () => {
       );
       expect(ok, `runda ${round}`).toHaveLength(1);
       expect(refused).toEqual([{ code: 'slot_unavailable', reason: 'collision' }]);
-      const day = await dayOf(AGA, date);
+      const day = await dayOf(KINGA, date);
       expect(new Set(day!.busy.map((b) => b.ref)).size).toBe(1);
     }
     expect(await countDocs()).toMatchObject({ bookings: 5, days: 5 });
@@ -1164,7 +1164,7 @@ describe('współbieżność', () => {
         `czas: ${elapsedMs} ms, próby: ${ok.map((o) => o.log.attempts).join(',')}`,
     );
     expect(ok).toHaveLength(starts.length);
-    expect((await dayOf(AGA))!.busy.map((b) => b.startMin)).toEqual(starts);
+    expect((await dayOf(KINGA))!.busy.map((b) => b.startMin)).toEqual(starts);
     expect(await countDocs()).toEqual({ bookings: 8, clients: 8, days: 1 });
   }, 60_000);
 

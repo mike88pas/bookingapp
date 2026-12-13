@@ -42,7 +42,7 @@ const WEEKDAYS_9_18: Model.WeeklyAvailability['days'] = {
 
 function person(overrides: Partial<CalendarStaff> = {}): CalendarStaff {
   return {
-    staffId: 'aga',
+    staffId: 'kinga',
     order: 2,
     weekly: { days: WEEKDAYS_9_18 },
     exceptions: [],
@@ -61,9 +61,9 @@ function context(overrides: Partial<CalendarContext> = {}): CalendarContext {
   };
 }
 
-/** Zajętość z seeda: poniedziałek 14 grudnia u Agi. */
+/** Zajętość z seeda: poniedziałek 14 grudnia u Kingi. */
 const MONDAY_BUSY: WeekBusy = {
-  aga: {
+  kinga: {
     '2026-12-14': [
       { startMin: h(9), endMin: h(9, 45), kind: 'work', ref: 'b1' },
       { startMin: h(9, 45), endMin: h(10, 30), kind: 'processing', ref: 'b1' },
@@ -177,7 +177,7 @@ describe('dayState — powód niedostępności dnia', () => {
 
   it('dzień pełny: pracuje, ale wszystko zajęte', () => {
     const busy: WeekBusy = {
-      aga: { '2026-12-14': [{ startMin: h(9), endMin: h(18), kind: 'block', ref: 'x' }] },
+      kinga: { '2026-12-14': [{ startMin: h(9), endMin: h(18), kind: 'block', ref: 'x' }] },
     };
     expect(dayState(ctx, '2026-12-14', NOW, busy).status).toBe('full');
   });
@@ -235,7 +235,7 @@ describe('dayState — powód niedostępności dnia', () => {
 });
 
 describe('dayState — godziny z silnika', () => {
-  it('zajęte terminy z dokumentu dnia nie są oferowane (strzyżenie 60 min u Agi)', () => {
+  it('zajęte terminy z dokumentu dnia nie są oferowane (strzyżenie 60 min u Kingi)', () => {
     const state = dayState(context(), '2026-12-14', NOW, MONDAY_BUSY);
     // Wolne okna: 11:15–12:00 (za krótkie), 12:30–13:00 (za krótkie), 13:45–18:00.
     expect(state.slots[0]).toBe(h(13, 45));
@@ -260,7 +260,7 @@ describe('dayState — godziny z silnika', () => {
       limits: LIMITS,
       weekly: { days: WEEKDAYS_9_18 },
       exceptions: [],
-      busy: MONDAY_BUSY.aga['2026-12-14'] as BusyLike[],
+      busy: MONDAY_BUSY.kinga['2026-12-14'] as BusyLike[],
       segments: ctx.segments,
       bufferAfterMin: 0,
     });
@@ -270,12 +270,12 @@ describe('dayState — godziny z silnika', () => {
 
   it('bufor po wizycie zajmuje osobę: 90 min + 15 min buforu nie wchodzi przed zajęty termin', () => {
     const busy: WeekBusy = {
-      kinga: { '2026-12-14': [{ startMin: h(11), endMin: h(12), kind: 'work', ref: 'b' }] },
+      aga: { '2026-12-14': [{ startMin: h(11), endMin: h(12), kind: 'work', ref: 'b' }] },
     };
     const ctx = context({
       segments: [{ kind: 'work', durationMin: 90 }],
       bufferAfterMin: 15,
-      staff: [person({ staffId: 'kinga', order: 1 })],
+      staff: [person({ staffId: 'aga', order: 1 })],
     });
     const slots = dayState(ctx, '2026-12-14', NOW, busy).slots;
     // 9:15 + 90 min = 10:45, bufor do 11:00 — mieści się; 9:30 już nie.
@@ -287,15 +287,15 @@ describe('dayState — godziny z silnika', () => {
 
   it('dowolna osoba: suma terminów obu osób, bez powtórzeń, rosnąco', () => {
     const ctx = context({
-      staff: [person({ staffId: 'kinga', order: 1 }), person({ staffId: 'aga', order: 2 })],
+      staff: [person({ staffId: 'aga', order: 1 }), person({ staffId: 'kinga', order: 2 })],
     });
     const busy: WeekBusy = {
-      kinga: { '2026-12-14': [{ startMin: h(9), endMin: h(13), kind: 'work', ref: 'k' }] },
-      aga: { '2026-12-14': [{ startMin: h(13), endMin: h(18), kind: 'work', ref: 'a' }] },
+      aga: { '2026-12-14': [{ startMin: h(9), endMin: h(13), kind: 'work', ref: 'k' }] },
+      kinga: { '2026-12-14': [{ startMin: h(13), endMin: h(18), kind: 'work', ref: 'a' }] },
     };
     const slots = dayState(ctx, '2026-12-14', NOW, busy).slots;
-    expect(slots[0]).toBe(h(9)); // Aga rano
-    expect(slots[slots.length - 1]).toBe(h(17)); // Kinga po południu
+    expect(slots[0]).toBe(h(9)); // Kinga rano
+    expect(slots[slots.length - 1]).toBe(h(17)); // Aga po południu
     expect(new Set(slots).size).toBe(slots.length);
     expect([...slots].sort((a, b) => a - b)).toEqual(slots);
     // Jedna z osób ma wolne także wtedy, gdy druga jest zajęta.
@@ -306,8 +306,8 @@ describe('dayState — godziny z silnika', () => {
   it('dowolna osoba: dzień zamknięty tylko wtedy, gdy nie pracuje nikt', () => {
     const ctx = context({
       staff: [
-        person({ staffId: 'kinga', order: 1, weekly: null }),
-        person({ staffId: 'aga', order: 2 }),
+        person({ staffId: 'aga', order: 1, weekly: null }),
+        person({ staffId: 'kinga', order: 2 }),
       ],
     });
     expect(dayState(ctx, '2026-12-14', NOW, {}).status).toBe('available');
@@ -317,7 +317,7 @@ describe('dayState — godziny z silnika', () => {
 
 describe('isServiceBookable', () => {
   const service = {
-    staffIds: ['aga'],
+    staffIds: ['kinga'],
     bookingMode: 'instant',
     bufferAfterMin: 0,
     variants: [
@@ -450,7 +450,7 @@ describe('timezonesDiffer', () => {
 
 describe('zmiana terminu wizyty', () => {
   const busy: WeekBusy = {
-    aga: {
+    kinga: {
       '2026-12-14': [
         { startMin: h(10), endMin: h(11), kind: 'work', ref: 'wizyta-1' },
         { startMin: h(12), endMin: h(13), kind: 'work', ref: 'wizyta-2' },
@@ -521,7 +521,7 @@ describe('zepsuty dokument dnia', () => {
   });
 
   it('zepsuty dzień jest niedostępny, a nie „bez zajętości"', () => {
-    const busy: WeekBusy = { aga: { '2026-12-14': 'invalid' } };
+    const busy: WeekBusy = { kinga: { '2026-12-14': 'invalid' } };
     const state = dayState(context(), '2026-12-14', NOW, busy);
     expect(state.status).toBe('full');
     expect(state.slots).toEqual([]);
@@ -531,16 +531,16 @@ describe('zepsuty dokument dnia', () => {
 
   it('dowolna osoba: osoba z zepsutym dniem odpada, pozostałe zostają', () => {
     const ctx = context({
-      staff: [person({ staffId: 'kinga', order: 1 }), person({ staffId: 'aga', order: 2 })],
+      staff: [person({ staffId: 'aga', order: 1 }), person({ staffId: 'kinga', order: 2 })],
     });
     const busy: WeekBusy = {
-      kinga: { '2026-12-14': 'invalid' },
-      aga: { '2026-12-14': [{ startMin: h(9), endMin: h(17), kind: 'work', ref: 'a' }] },
+      aga: { '2026-12-14': 'invalid' },
+      kinga: { '2026-12-14': [{ startMin: h(9), endMin: h(17), kind: 'work', ref: 'a' }] },
     };
     expect(dayState(ctx, '2026-12-14', NOW, busy).slots).toEqual([h(17)]);
     const bothBroken: WeekBusy = {
-      kinga: { '2026-12-14': 'invalid' },
       aga: { '2026-12-14': 'invalid' },
+      kinga: { '2026-12-14': 'invalid' },
     };
     expect(dayState(ctx, '2026-12-14', NOW, bothBroken).status).toBe('full');
   });

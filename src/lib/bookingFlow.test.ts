@@ -48,7 +48,7 @@ function service(overrides: Partial<Model.Service> = {}): Model.Service {
     categoryId: 'c1',
     order: 1,
     active: true,
-    staffIds: ['aga'],
+    staffIds: ['kinga'],
     bookingMode: 'instant',
     variants: [variant('default')],
     bufferAfterMin: 0,
@@ -61,17 +61,17 @@ function person(id: string, overrides: Partial<Model.Staff> = {}): Model.Staff {
   return { id, displayName: id, roleLabel: '', order: 1, active: true, ...overrides };
 }
 
-const aga = person('aga');
-const kinga = person('kinga', { order: 2 });
-const staff = [aga, kinga];
+const kinga = person('kinga');
+const aga = person('aga', { order: 2 });
+const staff = [kinga, aga];
 
 const threeVariants = [variant('short', 45), variant('medium', 60), variant('long', 75)];
-/** Strzyżenie u Agi: trzy warianty, jedna osoba. */
+/** Strzyżenie u Kingi: trzy warianty, jedna osoba. */
 const haircut = service({ variants: threeVariants });
-/** Analiza u Kingi: jeden wariant, jedna osoba. */
-const analysis = service({ id: 'analiza', staffIds: ['kinga'] });
+/** Analiza u Agi: jeden wariant, jedna osoba. */
+const analysis = service({ id: 'analiza', staffIds: ['aga'] });
 /** Usługa dla dwóch osób z wariantami — wszystkie pięć kroków. */
-const shared = service({ id: 'wspolna', staffIds: ['aga', 'kinga'], variants: threeVariants });
+const shared = service({ id: 'wspolna', staffIds: ['kinga', 'aga'], variants: threeVariants });
 
 describe('kroki istniejące dla usługi', () => {
   it('jeden wariant i jedna osoba: usługa, termin, dane', () => {
@@ -83,7 +83,7 @@ describe('kroki istniejące dla usługi', () => {
   });
 
   it('jeden wariant, kilka osób: dochodzi krok osoby', () => {
-    const s = service({ staffIds: ['aga', 'kinga'] });
+    const s = service({ staffIds: ['kinga', 'aga'] });
     expect(flowSteps(s, staff)).toEqual(['usluga', 'osoba', 'termin', 'dane']);
   });
 
@@ -98,15 +98,15 @@ describe('kroki istniejące dla usługi', () => {
   });
 
   it('nieaktywna osoba i id spoza personelu nie liczą się do kroku osoby', () => {
-    const s = service({ staffIds: ['aga', 'kinga', 'nieznana'] });
-    const withInactive = [aga, person('kinga', { active: false })];
-    expect(servicePerformers(s, withInactive).map((p) => p.id)).toEqual(['aga']);
+    const s = service({ staffIds: ['kinga', 'aga', 'nieznana'] });
+    const withInactive = [kinga, person('aga', { active: false })];
+    expect(servicePerformers(s, withInactive).map((p) => p.id)).toEqual(['kinga']);
     expect(flowSteps(s, withInactive)).not.toContain('osoba');
   });
 
   it('osoby stoją w kolejności listy personelu, nie w kolejności staffIds', () => {
-    const s = service({ staffIds: ['kinga', 'aga'] });
-    expect(servicePerformers(s, staff).map((p) => p.id)).toEqual(['aga', 'kinga']);
+    const s = service({ staffIds: ['aga', 'kinga'] });
+    expect(servicePerformers(s, staff).map((p) => p.id)).toEqual(['kinga', 'aga']);
   });
 });
 
@@ -119,18 +119,18 @@ describe('czy flow może się zacząć', () => {
     expect(canStartFlow(service({ bookingMode: 'request', variants: [] }), staff)).toBe(false);
     expect(canStartFlow(service({ variants: [] }), staff)).toBe(false);
     expect(canStartFlow(service({ staffIds: ['nieznana'] }), staff)).toBe(false);
-    expect(canStartFlow(haircut, [person('aga', { active: false })])).toBe(false);
+    expect(canStartFlow(haircut, [person('kinga', { active: false })])).toBe(false);
   });
 });
 
 describe('wskaźnik „Krok N z M"', () => {
-  it('strzyżenie u Agi: wariant to krok 2 z 4', () => {
+  it('strzyżenie u Kingi: wariant to krok 2 z 4', () => {
     const position = stepPosition(flowSteps(haircut, staff), 'wariant');
     expect(position).toEqual({ number: 2, total: 4 });
     expect(stepIndicatorText(position!)).toBe('Krok 2 z 4');
   });
 
-  it('analiza u Kingi: termin to krok 2 z 3', () => {
+  it('analiza u Agi: termin to krok 2 z 3', () => {
     const position = stepPosition(flowSteps(analysis, staff), 'termin');
     expect(stepIndicatorText(position!)).toBe('Krok 2 z 3');
   });
@@ -149,8 +149,8 @@ describe('wskaźnik „Krok N z M"', () => {
 describe('parametry adresu', () => {
   it('czyta wybór i ignoruje nieznane oraz puste parametry', () => {
     expect(
-      parseFlowSearch('?wariant=short&osoba=aga&data=2026-12-15&godzina=10:30&utm_source=ig')
-    ).toEqual({ variantId: 'short', staffId: 'aga', date: '2026-12-15', time: '10:30' });
+      parseFlowSearch('?wariant=short&osoba=kinga&data=2026-12-15&godzina=10:30&utm_source=ig')
+    ).toEqual({ variantId: 'short', staffId: 'kinga', date: '2026-12-15', time: '10:30' });
     expect(parseFlowSearch('?wariant=&osoba=%20')).toEqual(EMPTY_CHOICE);
     expect(parseFlowSearch('')).toEqual(EMPTY_CHOICE);
   });
@@ -163,7 +163,7 @@ describe('parametry adresu', () => {
   });
 
   it('zapis i odczyt są odwracalne', () => {
-    const choice = { variantId: 'long', staffId: 'kinga', date: '2027-03-28', time: '09:15' };
+    const choice = { variantId: 'long', staffId: 'aga', date: '2027-03-28', time: '09:15' };
     expect(parseFlowSearch(buildFlowSearch(choice))).toEqual(choice);
   });
 
@@ -195,10 +195,10 @@ describe('walidacja wyboru z adresu', () => {
     const selection = resolveSelection(shared, staff, {
       ...EMPTY_CHOICE,
       variantId: 'medium',
-      staffId: 'kinga',
+      staffId: 'aga',
     });
     expect(selection.variant?.id).toBe('medium');
-    expect(selection.staff).toEqual({ kind: 'person', person: kinga });
+    expect(selection.staff).toEqual({ kind: 'person', person: aga });
   });
 
   it('„dowolna" to ważny wybór tylko przy kilku osobach', () => {
@@ -208,11 +208,11 @@ describe('walidacja wyboru z adresu', () => {
     // Przy jednej osobie wybór jest znany i parametr niczego nie zmienia.
     expect(
       resolveSelection(haircut, staff, { ...EMPTY_CHOICE, staffId: ANY_STAFF }).staff
-    ).toEqual({ kind: 'person', person: aga });
+    ).toEqual({ kind: 'person', person: kinga });
   });
 
   it('nieistniejący wariant i osoba spoza usługi dają brak wyboru', () => {
-    const selection = resolveSelection(shared, [aga, kinga, person('ola')], {
+    const selection = resolveSelection(shared, [kinga, aga, person('ola')], {
       ...EMPTY_CHOICE,
       variantId: 'xxl',
       staffId: 'ola',
@@ -222,8 +222,8 @@ describe('walidacja wyboru z adresu', () => {
   });
 
   it('osoba nieaktywna nie jest ważnym wyborem', () => {
-    const three = service({ staffIds: ['aga', 'kinga', 'ola'] });
-    const people = [aga, kinga, person('ola', { active: false })];
+    const three = service({ staffIds: ['kinga', 'aga', 'ola'] });
+    const people = [kinga, aga, person('ola', { active: false })];
     expect(
       resolveSelection(three, people, { ...EMPTY_CHOICE, staffId: 'ola' }).staff
     ).toBeNull();
@@ -236,7 +236,7 @@ describe('walidacja wyboru z adresu', () => {
       staffId: 'nie-ma',
     });
     expect(selection.variant?.id).toBe('default');
-    expect(selection.staff).toEqual({ kind: 'person', person: kinga });
+    expect(selection.staff).toEqual({ kind: 'person', person: aga });
   });
 
   it('godzina bez ważnej daty jest odrzucana', () => {
@@ -251,7 +251,7 @@ describe('walidacja wyboru z adresu', () => {
   it('do adresu wracają tylko wartości ważne i tylko dla istniejących kroków', () => {
     const fromHaircut = resolveSelection(haircut, staff, {
       variantId: 'short',
-      staffId: 'kinga',
+      staffId: 'aga',
       date: '2026-12-15',
       time: 'rano',
     });
@@ -279,16 +279,16 @@ describe('pierwszy brakujący krok', () => {
 
   it('z wariantem: osoba; z wariantem i osobą: termin', () => {
     expect(firstMissingStep(steps, select({ variantId: 'short' }))).toBe('osoba');
-    expect(firstMissingStep(steps, select({ variantId: 'short', staffId: 'aga' }))).toBe('termin');
+    expect(firstMissingStep(steps, select({ variantId: 'short', staffId: 'kinga' }))).toBe('termin');
   });
 
   it('nieważny wariant cofa na krok wariantu mimo ważnej osoby', () => {
-    expect(firstMissingStep(steps, select({ variantId: 'xxl', staffId: 'aga' }))).toBe('wariant');
+    expect(firstMissingStep(steps, select({ variantId: 'xxl', staffId: 'kinga' }))).toBe('wariant');
   });
 
   it('data bez godziny to nadal brak terminu', () => {
     expect(
-      firstMissingStep(steps, select({ variantId: 'short', staffId: 'aga', date: '2026-12-15' }))
+      firstMissingStep(steps, select({ variantId: 'short', staffId: 'kinga', date: '2026-12-15' }))
     ).toBe('termin');
   });
 
@@ -296,7 +296,7 @@ describe('pierwszy brakujący krok', () => {
     expect(
       firstMissingStep(
         steps,
-        select({ variantId: 'short', staffId: 'aga', date: '2026-12-15', time: '10:30' })
+        select({ variantId: 'short', staffId: 'kinga', date: '2026-12-15', time: '10:30' })
       )
     ).toBe('dane');
   });
@@ -315,7 +315,7 @@ describe('krok do pokazania dla adresu', () => {
   it('dalszy krok bez wcześniejszego wyboru przenosi na pierwszy brakujący', () => {
     expect(resolveStep(steps, select({}), 'termin')).toBe('wariant');
     expect(resolveStep(steps, select({ variantId: 'short' }), 'termin')).toBe('osoba');
-    expect(resolveStep(steps, select({ variantId: 'short', staffId: 'aga' }), 'dane')).toBe('termin');
+    expect(resolveStep(steps, select({ variantId: 'short', staffId: 'kinga' }), 'dane')).toBe('termin');
   });
 
   it('krok z kompletem wcześniejszych wyborów zostaje', () => {
@@ -324,7 +324,7 @@ describe('krok do pokazania dla adresu', () => {
   });
 
   it('cofnięcie na wcześniejszy krok jest zawsze dozwolone', () => {
-    const full = select({ variantId: 'short', staffId: 'aga', date: '2026-12-15', time: '10:30' });
+    const full = select({ variantId: 'short', staffId: 'kinga', date: '2026-12-15', time: '10:30' });
     expect(resolveStep(steps, full, 'wariant')).toBe('wariant');
     expect(resolveStep(steps, full, 'termin')).toBe('termin');
     expect(resolveStep(steps, full, 'dane')).toBe('dane');
@@ -350,7 +350,7 @@ describe('sąsiednie kroki', () => {
 });
 
 describe('zmiana wyboru', () => {
-  const full = { variantId: 'short', staffId: 'aga', date: '2026-12-15', time: '10:30' };
+  const full = { variantId: 'short', staffId: 'kinga', date: '2026-12-15', time: '10:30' };
 
   it('nowy wariant albo osoba kasuje dzień i godzinę', () => {
     expect(withVariant(full, 'long')).toEqual({ ...full, variantId: 'long', date: null, time: null });
@@ -359,7 +359,7 @@ describe('zmiana wyboru', () => {
 
   it('ten sam wybór niczego nie kasuje', () => {
     expect(withVariant(full, 'short')).toEqual(full);
-    expect(withStaff(full, 'aga')).toEqual(full);
+    expect(withStaff(full, 'kinga')).toEqual(full);
   });
 });
 
@@ -376,7 +376,7 @@ describe('adresy', () => {
   it('wiersz katalogu prowadzi od razu na pierwszy istniejący krok', () => {
     expect(serviceEntryPath(haircut, staff)).toBe('usluga/strzyzenie/wariant');
     expect(serviceEntryPath(analysis, staff)).toBe('usluga/analiza/termin');
-    expect(serviceEntryPath(service({ staffIds: ['aga', 'kinga'] }), staff)).toBe(
+    expect(serviceEntryPath(service({ staffIds: ['kinga', 'aga'] }), staff)).toBe(
       'usluga/strzyzenie/osoba'
     );
   });

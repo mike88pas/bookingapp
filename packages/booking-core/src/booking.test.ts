@@ -14,7 +14,7 @@ const ANALYSIS_SERVICE = {
   categoryId: 'analizy',
   order: 1,
   active: true,
-  staffIds: ['kinga'],
+  staffIds: ['aga'],
   bookingMode: 'instant',
   bufferAfterMin: 15,
   variants: [
@@ -29,7 +29,7 @@ const HAIRCUT_SERVICE = {
   categoryId: 'strzyzenia',
   order: 1,
   active: true,
-  staffIds: ['aga', 'kinga'],
+  staffIds: ['kinga', 'aga'],
   bookingMode: 'instant',
   bufferAfterMin: 0,
   variants: [
@@ -40,7 +40,7 @@ const HAIRCUT_SERVICE = {
 
 const COLOR = busyForVisit(planVisit(wpw(30, 45, 30), 0, hm(9)), 'kolor');
 
-/** Piątek 2027-01-15 10:00 u Kingi; „teraz" = poniedziałek 2027-01-11 12:00 w Warszawie. */
+/** Piątek 2027-01-15 10:00 u Agi; „teraz" = poniedziałek 2027-01-11 12:00 w Warszawie. */
 const BASE: BookingAttempt = {
   mode: 'online',
   now: utc('2027-01-11T11:00:00Z'),
@@ -48,7 +48,7 @@ const BASE: BookingAttempt = {
   limits: LIMITS,
   service: ANALYSIS_SERVICE,
   variantId: 'default',
-  staffId: 'kinga',
+  staffId: 'aga',
   date: '2027-01-15',
   startMin: hm(10),
   weekly: WEEKLY,
@@ -59,7 +59,7 @@ const HAIRCUT: BookingAttempt = {
   ...BASE,
   service: HAIRCUT_SERVICE,
   variantId: 'short',
-  staffId: 'aga',
+  staffId: 'kinga',
 };
 
 function code(result: BookingAttemptResult): string {
@@ -74,7 +74,7 @@ function planned(result: BookingAttemptResult) {
 describe('planBooking — udana próba', () => {
   it('zwraca plan, wpisy busy do zapisania i chwile startAt / endAt ze strefy salonu', () => {
     const result = planned(planBooking(BASE));
-    expect(result.staffId).toBe('kinga');
+    expect(result.staffId).toBe('aga');
     expect(result.plan).toEqual({
       startMin: hm(10),
       endMin: hm(11, 30),
@@ -268,7 +268,7 @@ describe('planBooking — każdy kod odmowy (tryb online)', () => {
   });
 
   it('staff_not_allowed: osoba spoza staffIds usługi', () => {
-    expect(code(planBooking({ ...BASE, staffId: 'aga' }))).toBe('staff_not_allowed');
+    expect(code(planBooking({ ...BASE, staffId: 'kinga' }))).toBe('staff_not_allowed');
   });
 
   it('service_not_bookable: usługa „na zapytanie" albo nieaktywna', () => {
@@ -289,7 +289,7 @@ describe('planBooking — każdy kod odmowy (tryb online)', () => {
       variantId: 'x',
       startMin: hm(10, 10),
       date: '2027-03-15',
-      staffId: 'aga',
+      staffId: 'kinga',
       weekly: 'x',
     };
     expect(code(planBooking(everythingWrong))).toBe('invalid_service');
@@ -301,7 +301,7 @@ describe('planBooking — każdy kod odmowy (tryb online)', () => {
     expect(code(planBooking(step4))).toBe('beyond_horizon');
     const step5 = { ...step4, date: '2027-01-15' };
     expect(code(planBooking(step5))).toBe('staff_not_allowed');
-    const step6 = { ...step5, staffId: 'kinga' };
+    const step6 = { ...step5, staffId: 'aga' };
     expect(code(planBooking(step6))).toBe('invalid_schedule');
   });
 
@@ -424,8 +424,8 @@ describe('planBooking a listDaySlots — ta sama reguła', () => {
 
 // ------------------------------------------------------------
 
-const KINGA = { staffId: 'kinga', order: 1, weekly: WEEKLY };
-const AGA = { staffId: 'aga', order: 2, weekly: WEEKLY };
+const AGA = { staffId: 'aga', order: 1, weekly: WEEKLY };
+const KINGA = { staffId: 'kinga', order: 2, weekly: WEEKLY };
 
 const ANY: BookingAttemptAnyStaff = {
   mode: 'online',
@@ -437,7 +437,7 @@ const ANY: BookingAttemptAnyStaff = {
   date: '2027-01-15',
   startMin: hm(10),
   ref: 'b-new',
-  staff: [AGA, KINGA],
+  staff: [KINGA, AGA],
 };
 
 function workBusy(startMin: number, endMin: number): Model.BusyInterval[] {
@@ -446,7 +446,7 @@ function workBusy(startMin: number, endMin: number): Model.BusyInterval[] {
 
 describe('planBookingAnyStaff', () => {
   it('obie wolne i bez zajętości: remis rozstrzyga order', () => {
-    expect(planned(planBookingAnyStaff(ANY)).staffId).toBe('kinga');
+    expect(planned(planBookingAnyStaff(ANY)).staffId).toBe('aga');
   });
 
   it('różna zajętość: wygrywa osoba z mniejszą liczbą minut work w dniu', () => {
@@ -454,12 +454,12 @@ describe('planBookingAnyStaff', () => {
       planBookingAnyStaff({
         ...ANY,
         staff: [
-          { ...KINGA, busy: workBusy(hm(13), hm(16)) },
-          { ...AGA, busy: workBusy(hm(15), hm(16)) },
+          { ...AGA, busy: workBusy(hm(13), hm(16)) },
+          { ...KINGA, busy: workBusy(hm(15), hm(16)) },
         ],
       }),
     );
-    expect(result.staffId).toBe('aga');
+    expect(result.staffId).toBe('kinga');
     expect(result.busy).toEqual([
       { startMin: hm(10), endMin: hm(10, 45), kind: 'work', ref: 'b-new' },
     ]);
@@ -469,17 +469,17 @@ describe('planBookingAnyStaff', () => {
     const result = planBookingAnyStaff({
       ...ANY,
       staff: [
-        { ...KINGA, busy: workBusy(hm(10), hm(11)) },
-        { ...AGA, busy: workBusy(hm(12), hm(17)) },
+        { ...AGA, busy: workBusy(hm(10), hm(11)) },
+        { ...KINGA, busy: workBusy(hm(12), hm(17)) },
       ],
     });
-    expect(planned(result).staffId).toBe('aga');
+    expect(planned(result).staffId).toBe('kinga');
   });
 
   it('wybór zgadza się z kolejnością z listy terminów', () => {
     const staff = [
-      { ...KINGA, busy: workBusy(hm(13), hm(16)) },
-      { ...AGA, busy: workBusy(hm(15), hm(16)) },
+      { ...AGA, busy: workBusy(hm(13), hm(16)) },
+      { ...KINGA, busy: workBusy(hm(15), hm(16)) },
     ];
     // (sprawdzane pośrednio w day.visit.test.ts; tu: wynik nie zależy od kolejności wejścia)
     const a = planned(planBookingAnyStaff({ ...ANY, staff })).staffId;
@@ -489,30 +489,30 @@ describe('planBookingAnyStaff', () => {
 
   it('wszystkie zajęte: collision', () => {
     const staff = [
-      { ...KINGA, busy: workBusy(hm(10), hm(11)) },
-      { ...AGA, busy: COLOR },
+      { ...AGA, busy: workBusy(hm(10), hm(11)) },
+      { ...KINGA, busy: COLOR },
     ];
     expect(code(planBookingAnyStaff({ ...ANY, staff }))).toBe('collision');
   });
 
   it('jedna zajęta, druga ma wolne: collision ma pierwszeństwo przed outside_hours', () => {
     const staff = [
-      { ...KINGA, exception: { date: '2027-01-15', type: 'closed' } },
-      { ...AGA, busy: workBusy(hm(10), hm(11)) },
+      { ...AGA, exception: { date: '2027-01-15', type: 'closed' } },
+      { ...KINGA, busy: workBusy(hm(10), hm(11)) },
     ];
     expect(code(planBookingAnyStaff({ ...ANY, staff }))).toBe('collision');
     expect(code(planBookingAnyStaff({ ...ANY, staff: [staff[0]] }))).toBe('outside_hours');
   });
 
   it('osoba z zepsutym grafikiem jest pomijana, gdy inna ma termin; sama daje invalid_schedule', () => {
-    const brokenKinga = { ...KINGA, weekly: { days: 'x' } };
-    expect(planned(planBookingAnyStaff({ ...ANY, staff: [brokenKinga, AGA] })).staffId).toBe('aga');
-    expect(code(planBookingAnyStaff({ ...ANY, staff: [brokenKinga] }))).toBe('invalid_schedule');
+    const brokenAga = { ...AGA, weekly: { days: 'x' } };
+    expect(planned(planBookingAnyStaff({ ...ANY, staff: [brokenAga, KINGA] })).staffId).toBe('kinga');
+    expect(code(planBookingAnyStaff({ ...ANY, staff: [brokenAga] }))).toBe('invalid_schedule');
   });
 
   it('kandydatka spoza staffIds usługi nie dostaje rezerwacji; brak kandydatek = staff_not_allowed', () => {
     const outsider = { staffId: 'ola', order: 0, weekly: WEEKLY };
-    expect(planned(planBookingAnyStaff({ ...ANY, staff: [outsider, AGA] })).staffId).toBe('aga');
+    expect(planned(planBookingAnyStaff({ ...ANY, staff: [outsider, KINGA] })).staffId).toBe('kinga');
     expect(code(planBookingAnyStaff({ ...ANY, staff: [outsider] }))).toBe('staff_not_allowed');
     expect(code(planBookingAnyStaff({ ...ANY, staff: [] }))).toBe('staff_not_allowed');
   });

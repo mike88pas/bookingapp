@@ -20,7 +20,7 @@ import {
   recordRateLimit,
 } from '../src/booking/rateLimit';
 import {
-  AGA,
+  KINGA,
   bookingsOf,
   clearFirestore,
   closeDb,
@@ -116,7 +116,7 @@ const otherSalonRequest = (overrides: Record<string, unknown> = {}) =>
 describe('mapowanie wyniku i błędów', () => {
   it('sukces wszystkich czterech operacji i kody statusu odmów', async () => {
     const created = await handleCreateBooking(ctx(ip(1)), request());
-    expect(created).toMatchObject({ date: DATE, startMin: hm(10), staffId: AGA });
+    expect(created).toMatchObject({ date: DATE, startMin: hm(10), staffId: KINGA });
     const access = { tenantId: SALON, bookingId: created.bookingId, manageToken: created.manageToken };
 
     expect(await handleGetBooking(ctx(ip(1)), access)).toMatchObject({ status: 'confirmed', canCancel: true });
@@ -149,7 +149,7 @@ describe('mapowanie wyniku i błędów', () => {
   });
 
   it('błąd konfiguracji i nieznany błąd → internal bez szczegółów', async () => {
-    await db().doc(paths.day(SALON, AGA, DATE)).set({ date: DATE, staffId: AGA, busy: 'zepsute' });
+    await db().doc(paths.day(SALON, KINGA, DATE)).set({ date: DATE, staffId: KINGA, busy: 'zepsute' });
     const lines: LogLine[] = [];
     const config = await publicError(handleCreateBooking(ctx(ip(1), lines), request()));
     expect(config.status).toBe('internal');
@@ -160,7 +160,7 @@ describe('mapowanie wyniku i błędów', () => {
       event: 'createBooking.config',
       fields: { reason: 'day_index_invalid' },
     });
-    await db().doc(paths.day(SALON, AGA, DATE)).delete();
+    await db().doc(paths.day(SALON, KINGA, DATE)).delete();
 
     const broken = new Proxy(db(), {
       get() {
@@ -508,7 +508,7 @@ describe('logi bez danych osobowych', () => {
     await handleCreateBooking(c(), request({ ...pii, startMin: hm(16) }));
 
     // --- błąd konfiguracji: zepsuty indeks dnia ---
-    const dayRef = db().doc(paths.day(SALON, AGA, DATE));
+    const dayRef = db().doc(paths.day(SALON, KINGA, DATE));
     const good = (await dayRef.get()).data()!;
     await dayRef.update({ busy: [{ startMin: 'x', note: pii.clientPhone }] });
     await publicError(handleCreateBooking(c(), request({ ...pii, startMin: hm(11) })));

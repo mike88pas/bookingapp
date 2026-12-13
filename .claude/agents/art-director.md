@@ -12,7 +12,7 @@ Pilnujesz, żeby rezerwacja wyglądała jak przedłużenie salonu: spokojnie, el
 - Tło kremowe, ciepłe beże; akcent: cienkie złoto-brązowe linie; tekst w ciemnym grafitowym brązie, nie w czystej czerni.
 - Nagłówki: kontrastowy szeryf w stylu didone, wersaliki z szerokim odstępem dla „ATELIER", małe litery dla „nouvé". Treść: miękki, zaokrąglony sans.
 - Zdjęcia jasne, rozmyte, w ciepłej tonacji; dużo powietrza; wyśrodkowane kompozycje.
-- Dwie linie oferty: „Styl & Moda" (Kinga) i „Fryzjerstwo" (Aga).
+- Dwie linie oferty: „Styl & Moda" (Aga) i „Fryzjerstwo" (Kinga).
 Gdy Michał dostarczy oryginalne materiały, one mają pierwszeństwo przed tym opisem.
 
 ## Zasady

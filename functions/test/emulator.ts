@@ -64,8 +64,8 @@ export async function clearFirestore(): Promise<void> {
 
 export const SALON = 'salon-testowy';
 export const OTHER_SALON = 'salon-obcy';
-export const AGA = 'aga';
 export const KINGA = 'kinga';
+export const AGA = 'aga';
 export const INACTIVE_STAFF = 'nieaktywna';
 
 /** Poniedziałek 2027-01-11, 12:00 w Warszawie. */
@@ -111,7 +111,7 @@ function service(id: string, staffIds: string[], extra: DocumentData = {}): Docu
 }
 
 export const SERVICES: Record<string, DocumentData> = {
-  strzyzenie: service('strzyzenie', [AGA], {
+  strzyzenie: service('strzyzenie', [KINGA], {
     name: 'Strzyżenie testowe',
     variants: [
       { id: 'short', label: 'Krótkie', segments: [work(45)], priceGr: 12000, priceType: 'fixed' },
@@ -119,7 +119,7 @@ export const SERVICES: Record<string, DocumentData> = {
     ],
   }),
   // praca 30 / działanie farby 45 / praca 30
-  koloryzacja: service('koloryzacja', [AGA], {
+  koloryzacja: service('koloryzacja', [KINGA], {
     name: 'Koloryzacja testowa',
     variants: [
       {
@@ -132,7 +132,7 @@ export const SERVICES: Record<string, DocumentData> = {
     ],
   }),
   // 90 min i 15 min buforu po wizycie
-  analiza: service('analiza', [KINGA], {
+  analiza: service('analiza', [AGA], {
     name: 'Analiza testowa',
     variants: [
       { id: 'default', label: 'Standard', segments: [work(90)], priceGr: null, priceType: 'fixed' },
@@ -140,18 +140,18 @@ export const SERVICES: Record<string, DocumentData> = {
     bufferAfterMin: 15,
     preVisitNote: 'Przyjdź bez makijażu.',
   }),
-  wspolna: service('wspolna', [AGA, KINGA], { name: 'Usługa dla dwóch osób' }),
-  'z-nieaktywna': service('z-nieaktywna', [AGA, KINGA, INACTIVE_STAFF]),
+  wspolna: service('wspolna', [KINGA, AGA], { name: 'Usługa dla dwóch osób' }),
+  'z-nieaktywna': service('z-nieaktywna', [KINGA, AGA, INACTIVE_STAFF]),
   'tylko-nieaktywna': service('tylko-nieaktywna', [INACTIVE_STAFF]),
-  'na-zapytanie': service('na-zapytanie', [AGA], { bookingMode: 'request', variants: [] }),
-  wylaczona: service('wylaczona', [AGA], { active: false }),
+  'na-zapytanie': service('na-zapytanie', [KINGA], { bookingMode: 'request', variants: [] }),
+  wylaczona: service('wylaczona', [KINGA], { active: false }),
   // segment 50 min — poza siatką 15 min
-  zepsuta: service('zepsuta', [AGA], {
+  zepsuta: service('zepsuta', [KINGA], {
     variants: [
       { id: 'default', label: 'Standard', segments: [work(50)], priceGr: null, priceType: 'fixed' },
     ],
   }),
-  'bez-nazwy': service('bez-nazwy', [AGA], { name: '' }),
+  'bez-nazwy': service('bez-nazwy', [KINGA], { name: '' }),
 };
 
 const staffDoc = (id: string, displayName: string, order: number, active = true) => ({
@@ -182,13 +182,13 @@ export async function seedSalons(): Promise<void> {
   const batch = d.batch();
   batch.set(d.doc(paths.tenant(SALON)), tenantDoc(SALON));
   for (const [id, doc] of Object.entries(SERVICES)) batch.set(d.doc(paths.service(SALON, id)), doc);
-  batch.set(d.doc(paths.staff(SALON, KINGA)), staffDoc(KINGA, 'Kinga Testowa', 1));
-  batch.set(d.doc(paths.staff(SALON, AGA)), staffDoc(AGA, 'Aga Testowa', 2));
+  batch.set(d.doc(paths.staff(SALON, AGA)), staffDoc(AGA, 'Aga Testowa', 1));
+  batch.set(d.doc(paths.staff(SALON, KINGA)), staffDoc(KINGA, 'Kinga Testowa', 2));
   batch.set(
     d.doc(paths.staff(SALON, INACTIVE_STAFF)),
     staffDoc(INACTIVE_STAFF, 'Osoba Nieaktywna', 3, false),
   );
-  for (const sid of [KINGA, AGA, INACTIVE_STAFF]) {
+  for (const sid of [AGA, KINGA, INACTIVE_STAFF]) {
     batch.set(d.doc(paths.weeklyAvailability(SALON, sid)), WEEKLY);
   }
 
@@ -207,7 +207,7 @@ export function phone(n: number): string {
   return `500000${String(n).padStart(3, '0')}`;
 }
 
-/** Poprawne żądanie: strzyżenie krótkie u Agi, piątek 10:00; każde ma nowy klucz idempotencji. */
+/** Poprawne żądanie: strzyżenie krótkie u Kingi, piątek 10:00; każde ma nowy klucz idempotencji. */
 export function request(
   overrides: Partial<Record<keyof Model.CreateBookingRequest, unknown>> = {},
 ): Model.CreateBookingRequest {
@@ -215,7 +215,7 @@ export function request(
     tenantId: SALON,
     serviceId: 'strzyzenie',
     variantId: 'short',
-    staffId: AGA,
+    staffId: KINGA,
     date: DATE,
     startMin: hm(10),
     clientName: 'Testowa Alicja',

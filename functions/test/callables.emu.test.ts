@@ -18,7 +18,7 @@ import {
   getBooking,
   rescheduleBooking,
 } from '../src/booking/callables';
-import { AGA, clearFirestore, closeDb, db, hm, request, SALON, seedSalons, TZ } from './emulator';
+import { KINGA, clearFirestore, closeDb, db, hm, request, SALON, seedSalons, TZ } from './emulator';
 
 const { paths } = Model;
 const ADDRESS = '203.0.113.9';
@@ -117,7 +117,7 @@ describe('funkcje callable', () => {
   it('pełna ścieżka: rezerwacja, odczyt, zmiana, odwołanie; logi bez danych osobowych', async () => {
     const body = request({ ...PII, date: DAY });
     const created = await createBooking.run(fake(body));
-    expect(created).toMatchObject({ date: DAY, startMin: hm(10), staffId: AGA });
+    expect(created).toMatchObject({ date: DAY, startMin: hm(10), staffId: KINGA });
     const access = { tenantId: SALON, bookingId: created.bookingId, manageToken: created.manageToken };
 
     expect(await getBooking.run(fake(access))).toMatchObject({ status: 'confirmed', canCancel: true });
@@ -183,7 +183,7 @@ describe('funkcje callable', () => {
   });
 
   it('błąd konfiguracji → internal bez `details`, wpis error z samym kodem przyczyny', async () => {
-    await db().doc(paths.day(SALON, AGA, DAY)).set({ date: DAY, staffId: AGA, busy: 'zepsute' });
+    await db().doc(paths.day(SALON, KINGA, DAY)).set({ date: DAY, staffId: KINGA, busy: 'zepsute' });
     const error = await httpsError(createBooking.run(fake(request({ ...PII, date: DAY }))));
     expect(error.code).toBe('internal');
     expect(error.details).toBeUndefined();
