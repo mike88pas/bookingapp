@@ -110,6 +110,10 @@ Sprint nie zamyka F1 — do zamknięcia zostają pozycje z „Następne w kolejc
 
 ## Czeka na Michała
 
+### KOREKTA RÓL (2026-12-13, od Michała) — do zrobienia przed seedem na dev
+**Kinga = fryzjerstwo, Aga (Agnieszka) = styl i moda** — odwrotnie, niż przyjęto z ulotki. Poprawione: `docs/salon-atelier-nouve.md` i podgląd w `preview/`. **Do poprawy przez sesję prowadzącą sprint** (pliki w trakcie zmian, celowo nieruszane): `scripts/seed/seed-data.ts` (przypisanie usług do osób, ok. linii 415–445), tabela usług i imiona w pytaniach w `docs/model-uslug.md`, imiona w testach (`functions/test/`, `packages/booking-core/`, `src/lib/*.test.ts`), wzmianki w `CLAUDE.md`, `docs/blueprint.md` i plikach agentów. Lista pytań do salonu z poprawnymi rolami: `docs/lista-dla-salonu.md`. Nowość: Aga będzie miała osobny sklep (butik vintage & premium, stacjonarnie i online) — podgląd w `preview/nouve/butik/`, poza zakresem v1 rezerwacji.
+
+
 Krótka, ponumerowana lista dziewięciu decyzji jest w `docs/HANDOFF.md`; niżej szczegóły i daty zgłoszenia.
 
 ### Blokują zadanie 8 Sprintu 2 (pierwsza rezerwacja na dev)

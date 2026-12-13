@@ -1,5 +1,8 @@
 # HANDOFF — stan dla nowej instancji (2026-12-12, zamknięcie sesji)
 
+## KOREKTA RÓL 2026-12-13 — przeczytaj najpierw
+Michał poprawił: **Kinga = fryzjerstwo, Aga = styl i moda** (było odwrotnie). Seed, `docs/model-uslug.md` i testy mają jeszcze stare przypisanie — szczegóły w `docs/backlog.md`, sekcja „Czeka na Michała". Osobna sesja rozbudowała statyczny podgląd dla salonu (`preview/`, strona salonu + butik Agi, kanał podglądu `nouve` na Firebase Hosting); nie dotyka aplikacji, reguł ani funkcji.
+
 ## Gdzie jesteśmy
 Sprint 2 (F1, rdzeń rezerwacji, do 2026-12-23) ma zrobione zadania 1–7; **zostało tylko zadanie 8 — wdrożenie na dev, zablokowane decyzjami Michała.** W emulatorze klientka przechodzi cały flow: katalog, wariant, osoba, termin, dane, ekran po rezerwacji, odwołanie i zmiana terminu po linku z tokenem. Strona serwera to silnik `packages/booking-core`, funkcje `createBooking`, `getBooking`, `cancelBooking`, `rescheduleBooking` i limity prób. Ostatni commit kodu to `8668a57`.
 
