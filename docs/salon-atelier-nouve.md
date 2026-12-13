@@ -51,7 +51,11 @@ Tekst o niej: „Specjalizuję się w koloryzacjach, blondach, strzyżeniach i �
 - Treść: miękki, zaokrąglony sans
 - Zdjęcia: jasne wnętrze salonu (łukowe drzwi, biała okrągła recepcja ze złotym paskiem, parkiet w jodełkę, tulipany), portret obu właścicielek w kremowych ubraniach; wszystko rozjaśnione i w ciepłej tonacji
 
+## Dane z Booksy (2026-12-13)
+Pełny cennik z czasami, prawdziwe godziny otwarcia, ocena, opis i zdjęcia z profilu Booksy: `docs/booksy-profil.md`. **Godziny z Booksy zastępują założenie 9–18**: pon., śr., pt. 10–18, wt. 10–16, czw. 9–18, sob. 10–15.
+
 ## Brakuje (do zebrania od salonu)
+Część poniższych braków pokrywa już `docs/booksy-profil.md` (ceny, czasy, dni pracy Kingi); nadal brakuje wariantów długości włosów, godzin Agi i butiku, oryginalnych plików.
 - Czasy i ceny usług, warianty (długość włosów), które usługi „na zapytanie"
 - Dni pracy i ewentualne różnice godzin między Kingą i Agą; godziny butiku
 - Oryginalne pliki: logo, zdjęcia, nazwy fontów z projektu Canva

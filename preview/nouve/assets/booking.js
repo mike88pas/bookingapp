@@ -1,11 +1,26 @@
 /* Atelier Nouvé — pokazowa rezerwacja. Nic nie jest zapisywane ani wysyłane: wszystko zostaje w przeglądarce. */
 (function(){
+  /* Cennik według obecnej oferty salonu w Booksy (zrzuty z 2026-12-13). Pozycja: [nazwa, minuty, cena w zł, 1 = cena „od”]. */
   var CATS = {
-    hair:{label:'Fryzjerstwo', who:'Kinga', whom:'u Kingi', items:[
-      ['Strzyżenie',60],['Koloryzacja',150],['Pielęgnacja i regeneracja',60],['Hair Spa',75],['Przedłużanie włosów — konsultacja',30]]},
-    style:{label:'Styl & Moda', who:'Aga', whom:'u Agi', items:[
-      ['Analiza kolorystyczna',90],['Analiza sylwetki',90],['Stylizacje i kapsuły garderoby — konsultacja',60],['Metamorfoza wizerunkowa — konsultacja',45]]}
+    hair:{label:'Fryzjerstwo', who:'Kinga', whom:'u Kingi', groups:[
+      ['Konsultacja',[['Bezpłatna konsultacja fryzjerska',10,0,0]]],
+      ['Strzyżenia',[['Strzyżenie damskie',30,60,1],['Strzyżenie męskie',30,50,1],['Strzyżenie damskie + mycie + stylizacja',45,100,0],['Strzyżenie + pielęgnacja indywidualna + stylizacja',60,130,0]]],
+      ['Koloryzacja · Blond · Refleksy',[['Koloryzacja jednolita / pokrycie siwizny / odrost',90,180,1],['Refleksy / Front Blond + tonowanie',150,300,1],['Baleyage / AirTouch / Shatush + tonowanie',210,450,1],['Tonowanie (odświeżenie koloru)',75,160,0],['Dekoloryzacja kwasowa + pigmentacja docelowa',180,450,0]]],
+      ['Stylizacja',[['Mycie + stylizacja — fale, prostowanie, modelowanie',40,80,0]]],
+      ['Head & Hair Spa',[['Hair & Head Spa',80,180,0],['Japoński masaż Shiatsu',30,80,0],['Masaż głowy Tao Tao & Gua Sha',30,80,0]]],
+      ['Pielęgnacja & odbudowa',[['Odbudowa K18 Repair',30,100,1],['Regeneracja Olaplex',30,100,1],['Sauna ozonowa',30,90,0],['Botox na włosy',120,250,1],['Keratynowe prostowanie włosów',180,450,1],['Nanoplastia włosów',210,500,1]]],
+      ['Przedłużanie & zagęszczanie',[['Rekonstrukcja wykruszonych boków',120,700,1],['Przedłużanie i zagęszczanie włosów',210,1000,1],['Ściągnięcie włosów doczepianych',90,150,1]]]
+    ]},
+    style:{label:'Styl & Moda', who:'Aga', whom:'u Agi', groups:[
+      ['Analizy',[['Analiza kolorystyczna',60,150,0],['Analiza sylwetki',60,150,0],['Analiza kolorystyczna & analiza sylwetki',120,250,0]]],
+      ['Garderoba i zakupy',[['Indywidualne zakupy ze stylistką w Atelier',30,0,0],['Przegląd szafy | Szafa kapsułowa',180,300,1],['Zakupy ze stylistką',180,300,1]]],
+      ['Metamorfozy',[['Metamorfoza wizerunkowa',180,400,1],['Metamorfoza Atelier',240,550,1],['Metamorfoza Atelier Premium',390,800,1]]]
+    ]}
   };
+  Object.keys(CATS).forEach(function(k){var c=CATS[k];c.items=[];c.groups.forEach(function(g){g[1].forEach(function(it){it[4]=g[0];c.items.push(it)})})});
+  function cost(it){return it[2]===0?'bezpłatna':(it[3]?'od ':'')+it[2]+' zł'}
+  /* Godziny z profilu Booksy: dzień tygodnia -> [otwarcie, zamknięcie] w minutach. */
+  var HOURS={1:[600,1080],2:[600,960],3:[600,1080],4:[540,1080],5:[600,1080],6:[600,900]};
   var DOW=['nd','pn','wt','śr','cz','pt','sb'];
   var MON=['stycznia','lutego','marca','kwietnia','maja','czerwca','lipca','sierpnia','września','października','listopada','grudnia'];
   var NAMES=['Usługa','Termin','Twoje dane','Podsumowanie'];
@@ -24,10 +39,10 @@
   var view=$('view'),next=$('next'),pick=$('pick'),bar=$('bar'),opener=null;
 
   function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-  function dur(m){var h=Math.floor(m/60),r=m%60;return 'ok. '+(h?h+' godz.':'')+(h&&r?' ':'')+(r?r+' min':'')}
+  function dur(m){var h=Math.floor(m/60),r=m%60;return (h?h+' godz.':'')+(h&&r?' ':'')+(r?r+' min':'')}
   function hm(m){return Math.floor(m/60)+':'+('0'+m%60).slice(-2)}
   function days(){var out=[],d=new Date();d.setHours(12,0,0,0);
-    while(out.length<14){d=new Date(d.getTime()+864e5);if(d.getDay()!==0&&d.getDay()!==6)out.push(d)}return out}
+    while(out.length<14){d=new Date(d.getTime()+864e5);if(HOURS[d.getDay()])out.push(d)}return out}
   function dayLabel(d){return DOW[d.getDay()]+'., '+d.getDate()+' '+MON[d.getMonth()]}
   function taken(d,m){var x=((d.getDate()*31+d.getMonth()*13+(m/30)*17+(s.cat==='hair'?3:5))*7919%97)%10;return x<3}
   function svc(){return CATS[s.cat].items[s.svc]}
@@ -45,8 +60,10 @@
     var h='<h3>Na co chcesz się umówić?</h3><p class="hint">Wybierz dział i usługę.</p><div class="tabs" role="tablist">';
     Object.keys(CATS).forEach(function(k){h+='<button class="tab" role="tab" aria-selected="'+(k===s.cat)+'" data-cat="'+k+'">'+esc(CATS[k].label)+'</button>'});
     h+='</div>';
+    var grp='';
     CATS[s.cat].items.forEach(function(it,i){
-      h+='<button class="opt" aria-pressed="'+(i===s.svc)+'" data-svc="'+i+'"><div><b>'+esc(it[0])+'</b><span>'+dur(it[1])+' · '+CATS[s.cat].whom+'</span></div><span class="chev" aria-hidden="true">→</span></button>'});
+      if(it[4]!==grp){grp=it[4];h+='<p class="part">'+esc(grp)+'</p>'}
+      h+='<button class="opt" aria-pressed="'+(i===s.svc)+'" data-svc="'+i+'"><div><b>'+esc(it[0])+'</b><span>'+dur(it[1])+' · '+cost(it)+'</span></div><span class="chev" aria-hidden="true">→</span></button>'});
     view.innerHTML=h;
     pick.textContent=s.svc===null?'':svc()[0];
     next.textContent='Wybierz termin';next.disabled=s.svc===null;
@@ -58,12 +75,13 @@
     ds.forEach(function(d,i){h+='<button class="day" aria-pressed="'+(d.getTime()===s.day.getTime())+'" data-day="'+i+'" aria-label="'+dayLabel(d)+'"><small>'+DOW[d.getDay()]+'</small><strong>'+d.getDate()+'</strong></button>'});
     h+='</div>';
     var am='',pm='';
-    for(var m=540;m+svc()[1]<=1080;m+=30){if(taken(s.day,m))continue;
+    var hrs=HOURS[s.day.getDay()];
+    for(var m=hrs[0];m+svc()[1]<=hrs[1];m+=30){if(taken(s.day,m))continue;
       var b='<button class="time" aria-pressed="'+(m===s.time)+'" data-time="'+m+'">'+hm(m)+'</button>';
       if(m<720)am+=b;else pm+=b}
     if(am)h+='<p class="part">Rano</p><div class="times">'+am+'</div>';
     if(pm)h+='<p class="part">Po południu</p><div class="times">'+pm+'</div>';
-    if(!am&&!pm)h+='<p class="note">Tego dnia nie ma już wolnych terminów. Wybierz inny dzień.</p>';
+    if(!am&&!pm)h+='<p class="note">Tego dnia nie ma wolnego terminu na tak długą wizytę. Wybierz inny dzień.</p>';
     view.innerHTML=h;view._days=ds;
     pick.textContent=s.time===null?'':dayLabel(s.day)+', godz. '+hm(s.time);
     next.textContent='Dalej';next.disabled=s.time===null;
@@ -87,7 +105,7 @@
   function stepSum(){
     view.innerHTML='<h3>Wszystko się zgadza?</h3><p class="hint">Sprawdź szczegóły przed potwierdzeniem.</p><dl class="sum">'+
       row('Usługa',svc()[0])+row('U kogo',CATS[s.cat].who)+row('Termin',dayLabel(s.day)+', '+hm(s.time))+row('Czas',dur(svc()[1]))+
-      row('Cena','do ustalenia')+row('Płatność','w salonie')+row('Kontakt',s.name+' · '+s.phone)+'</dl>'+
+      row('Cena',cost(svc()))+row('Płatność','w salonie')+row('Kontakt',s.name+' · '+s.phone)+'</dl>'+
       '<p class="small muted">Atelier Nouvé, ul. Słowackiego 1, Rynek, Krosno</p>';
     pick.textContent='';next.textContent='Potwierdzam wizytę';next.disabled=false;
   }
@@ -125,6 +143,16 @@
   $('back').addEventListener('click',function(){if(s.step===0)close();else{s.step--;render()}});
   $('close').addEventListener('click',close);
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&flow.classList.contains('open'))close()});
+
+  /* cennik na stronie — z tych samych danych co rezerwacja */
+  document.querySelectorAll('[data-menu]').forEach(function(box){
+    var k=box.getAttribute('data-menu'),c=CATS[k],n=0,openN=+(box.getAttribute('data-expand')||1),h='';
+    c.groups.forEach(function(g,gi){
+      h+='<details class="grp"'+(gi<openN?' open':'')+'><summary><span>'+esc(g[0])+'</span><i>'+g[1].length+'</i></summary><ul class="menu">';
+      g[1].forEach(function(it){h+='<li><button data-open="'+k+'" data-pick="'+n+'"><span><b>'+esc(it[0])+'</b><small>'+dur(it[1])+'</small></span><span class="price">'+cost(it)+'</span><span class="go" aria-hidden="true">→</span></button></li>';n++});
+      h+='</ul></details>'});
+    box.innerHTML=h;
+  });
 
   /* spokojne wejścia sekcji */
   var els=document.querySelectorAll('.rise');

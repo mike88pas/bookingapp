@@ -2,6 +2,8 @@
 
 Lista do przekazania przez Michała. Nie wszystko naraz: rzeczy oznaczone **(na start)** wystarczą, żeby podgląd zamienić w działającą stronę z rezerwacją. Szczegółowe pytania o przebieg usług są osobno, w `model-uslug.md` (dwie tury pytań).
 
+> **Stan 2026-12-13:** cennik z czasami, godziny otwarcia, ocena i zdjęcia „przed i po" mamy już z Booksy (`booksy-profil.md`). Z tej listy odpadają więc: cennik Kingi i Agi (zostaje tylko potwierdzenie i progi długości włosów) oraz godziny salonu (zostaje pytanie o godziny Agi i butiku). Doszło pytanie: który Instagram jest aktualny — `atelier.nouve` z ulotki czy `kh.atelier_nouve` z Booksy?
+
 ## Od Was obu
 
 1. **(na start)** Logo w oryginalnym pliku (z Canvy: PNG z przezroczystym tłem albo SVG) i nazwy fontów użytych na ulotce.
