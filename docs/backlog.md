@@ -1,7 +1,7 @@
 # Backlog — bookingapp (salony beauty, pierwszy salon Atelier Nouvé)
 
-## Stan projektu (2026-12-12, zamknięcie sesji)
-**W Sprincie 2 (F1, część 1) zostało tylko zadanie 8 — wdrożenie na dev, zablokowane decyzjami Michała.** Zadania 1–7 są zrobione w emulatorze i scommitowane lokalnie: silnik terminów, funkcje rezerwacji, odwołania i zmiany terminu po tokenie, limity prób oraz cały flow klientki (ostatnie commity `3b625ff`, `bc45e2b`, `8668a57`). Bramki według sesji głównej: na `8668a57` lint i typecheck kod 0, `npm test` 713 testów w 33 plikach, build bez błędów; na `bc45e2b` `test:rules` 263, `test:functions` 209, `functions:build` bez błędów. Trzy bramki są otwarte: nikt nie przejrzał ponownie poprawek z `bc45e2b`, Art Director nie oglądał poprawek z `8668a57`, a Stylistka QA oceniła flow jako „można pokazać salonowi, nie dla prawdziwych klientek" (brakuje cen, telefonu salonu, potwierdzenia wizyty i treści informacji o danych). **Nic nie jest wypchnięte ani wdrożone:** `main` jest 28 commitów przed `origin/main`, funkcje rezerwacji działają wyłącznie w emulatorze, na `bookingapp-dev` jest tylko `ping`, hosting dev i prod serwuje aplikację z kwietnia.
+## Stan projektu (2026-12-13, po wdrożeniu na dev)
+**Sprint 2 jest wdrożony na `bookingapp-dev` i rezerwacja działa w chmurze: reguły, indeksy, pięć funkcji, hosting i dane obu salonów (2026-12-13).** Sesja główna potwierdziła przez HTTP wobec żywych funkcji utworzenie, ponowienie, odrzucenie kolizji, odczyt, zmianę terminu i odwołanie rezerwacji, a w przeglądarce Chromium 375 px — katalog Nouvé, krok terminu u Kingi i u Agi oraz stronę MMA na danych z chmury. Wszystko jest wypchnięte: `main` = `origin/main` na commicie `9cb8d8e`, który zawiera też korektę ról (Kinga = fryzjerstwo, Aga = styl i moda). **Zadanie 8 pozostaje otwarte**, bo trzy kryteria są niespełnione: rezerwacja z prawdziwego telefonu (formularza nie przeklikano na żywym adresie nawet w przeglądarce na komputerze), werdykt Site QA i App Check (wyłączony, czeka na Michała). Otwarte bramki: ponowny przegląd `bc45e2b` przez Code Reviewera, ocena zrzutów `popr-*` przez Art Directora, przegląd kodu `seed:dev`. Flow nadal nadaje się do pokazania salonowi, nie prawdziwym klientkom (brak cen, telefonu salonu, potwierdzenia wizyty i treści informacji o danych). **Nowe ryzyko:** baza Firestore w `bookingapp-dev` i `bookingapp-prod` leży w `nam5` (USA) — przed F4 baza prod musi powstać na nowo w UE. `bookingapp-prod` jest bez zmian (aplikacja z kwietnia, `deploy:prod` zablokowany).
 
 ## Sprint 1 (2026-12-11 → 2026-12-12) — ZAMKNIĘTY: bezpieczna podstawa pod rezerwacje dla wielu osób (F0)
 
@@ -31,7 +31,9 @@
 | Wdrożenie funkcji z sekretem z Secret Manager | **niespełniony** | czeka na zgodę Michała → zadanie 8 Sprintu 2; blokuje wdrożenie `createBooking` na dev (klucz HMAC), nie blokuje pracy w emulatorze |
 | Nowe reguły, dane i strona na `bookingapp-dev` | **niespełniony** (było „jeśli się zmieści") | czeka na decyzję Michała → zadanie 8 Sprintu 2 |
 
-**Werdykt PM:** F0 zamknięte warunkowo. Żaden z trzech brakujących warunków nie blokuje startu F1, bo zadania 1–7 Sprintu 2 powstają i są testowane w emulatorze. Wszystkie trzy blokują natomiast zamknięcie F1 (testowa rezerwacja na dev) — dlatego są kryteriami zadania 8, a nie pozycją w kolejce.
+**Aktualizacja 2026-12-13 (po wdrożeniu na dev):** warunek „wdrożenie funkcji z sekretem" — spełniony (`BOOKING_HMAC_KEY` wersja 1, pięć funkcji wdrożonych, rezerwacja przez HTTP 200); warunek „nowe reguły, dane i strona na `bookingapp-dev`" — spełniony (`curl` 200, odczyty reguł 403 i 200); warunek „wywołanie z przeglądarki przez SDK wobec chmury" — **nadal niespełniony** (funkcje wołano przez HTTP z nagłówkiem Origin, strona w przeglądarce tylko czytała dane). Dowody w Dzienniku.
+
+**Werdykt PM (2026-12-12):** F0 zamknięte warunkowo. Żaden z trzech brakujących warunków nie blokuje startu F1, bo zadania 1–7 Sprintu 2 powstają i są testowane w emulatorze. Wszystkie trzy blokują natomiast zamknięcie F1 (testowa rezerwacja na dev) — dlatego są kryteriami zadania 8, a nie pozycją w kolejce.
 
 ## Sprint 2 (2026-12-12 → 2026-12-23) — cel: klientka rezerwuje, odwołuje i zmienia termin w emulatorze, a podwójna rezerwacja jest niemożliwa (F1, część 1)
 
@@ -44,7 +46,7 @@ Sprint nie zamyka F1 — do zamknięcia zostają pozycje z „Następne w kolejc
 - [x] **5.** [M][Backend] **`cancelBooking` i `rescheduleBooking`.** Wywołanie przez klientkę z tokenem (porównanie skrótu) albo przez personel z claims; `freeCancelMin` egzekwowany dla klientki, nie dla personelu; zmiana terminu zwalnia stary i zajmuje nowy termin w jednej transakcji (także przy zmianie dnia — dwa dokumenty dni); każda mutacja aktualizuje rezerwację, dokument dnia i kartę klientki razem (W5). Kryterium: testy w emulatorze — odwołany termin wraca do wolnych; zmiana na zajęty termin nie narusza starego; zły token odrzucony bez ujawnienia, czy rezerwacja istnieje; odwołanie po terminie odrzucone; testy rozjazdu: po sekwencji utwórz, zmień, odwołaj `upcomingBookings` i `busy` odpowiadają rezerwacjom; równoczesne odwołanie i zmiana tej samej wizyty kończą się spójnym stanem. (po 4; termin odwołania na wartości tymczasowej 24 h — pytanie 19)
 - [x] **6.** [M][Backend] **Ochrona funkcji publicznych (W7) — część kodowa zrobiona, część w chmurze w zadaniu 8.** Wspólna osłona dla `createBooking`, `cancelBooking`, `rescheduleBooking`: App Check wymuszany ustawieniem (wyłączony tylko w emulatorze), limit zapytań na numer telefonu i na adres IP zapisywany po stronie serwera, bez danych osobowych w logach (telefon tylko jako skrót); `ping` dostaje App Check albo znika z eksportu. Kryterium: test w emulatorze — przekroczenie limitu zwraca `resource-exhausted`, a rezerwacja nie powstaje; test, że wywołanie bez App Check jest odrzucane przy włączonym wymuszaniu; przegląd logów z testów: brak numerów telefonów i imion. (po 4; równolegle z 5 — osobne pliki, wspólna osłona scalana na końcu)
 - [x] **7.** [L][Frontend] **Zrobione w emulatorze.** **Flow klientki w najwyżej 5 krokach na 375 px, wobec emulatora:** kategoria → usługa i wariant (krok wariantu znika przy jednym) → osoba albo „dowolna" (krok znika przy jednej osobie) → dzień i godzina z `booking-core` na dokumentach dni → dane (imię, telefon wymagany, e-mail opcjonalny) i potwierdzenie; ekran po rezerwacji z linkiem do odwołania i zmiany; strona odwołania i zmiany terminu z tokenem; usługi `request` kierują do konsultacji przez nowe pole `consultationServiceId` w `Service` zamiast heurystyki po nazwie; konflikt terminu z serwera pokazuje komunikat i odświeża terminy. Żadnych kolorów, fontów ani tekstów salonu na sztywno (zasada twarda 7); wygląd domyślny — motyw „nouve" to F3. Kryterium: zrzuty 375 px każdego kroku dla `atelier-nouve` i `milosz-mma`; rezerwacja, zmiana i odwołanie przechodzą w emulatorze od początku do końca; godziny zgodne ze strefą salonu przy przeglądarce ustawionej na inną strefę; `prefers-reduced-motion` uszanowane; lint, typecheck, testy kod 0. (kroki 1–3 od razu, równolegle z zadaniami 1–3; krok terminu po zadaniu 3; wysyłka po kontrakcie z zadania 4; odwołanie i zmiana po zadaniu 5. Budowa na danych tymczasowych; odbiór Stylistki QA czeka na odpowiedzi salonu)
-- [ ] **8.** [M][Backend + Site QA] **ZABLOKOWANE decyzjami Michała.** **Wdrożenie na `bookingapp-dev` i domknięcie warunków F0 — tylko po decyzji Michała.** `firestore.indexes.json` przepisany na nowy model (D6); reguły, indeksy, funkcje, hosting i dane salonu na dev (osobna, jawnie potwierdzana komenda ładowania danych — skrypt seed zostaje zablokowany na emulatory); klucz HMAC jako sekret w Secret Manager, zadeklarowany tylko w module funkcji, która go używa; App Check włączony. Kryterium: `curl` → 200 dla `/b/atelier-nouve` i `/b/milosz-mma` na dev; testowa rezerwacja, zmiana i odwołanie z prawdziwej przeglądarki na telefonie (dowodzi też wywołania przez SDK wobec chmury); werdykt Site QA „DEPLOY"; komendy w Dzienniku. (po 4–7; **zablokowane przez Michała:** decyzja o wdrożeniu na dev, zgoda na Secret Managera, App Check)
+- [ ] **8.** [M][Backend + Site QA] **W TOKU — wdrożone i sprawdzone przez HTTP 2026-12-13; brakuje testu z telefonu, werdyktu Site QA i App Check (szczegóły w „Stan zadań" niżej).** **Wdrożenie na `bookingapp-dev` i domknięcie warunków F0 — tylko po decyzji Michała.** `firestore.indexes.json` przepisany na nowy model (D6); reguły, indeksy, funkcje, hosting i dane salonu na dev (osobna, jawnie potwierdzana komenda ładowania danych — skrypt seed zostaje zablokowany na emulatory); klucz HMAC jako sekret w Secret Manager, zadeklarowany tylko w module funkcji, która go używa; App Check włączony. Kryterium: `curl` → 200 dla `/b/atelier-nouve` i `/b/milosz-mma` na dev; testowa rezerwacja, zmiana i odwołanie z prawdziwej przeglądarki na telefonie (dowodzi też wywołania przez SDK wobec chmury); werdykt Site QA „DEPLOY"; komendy w Dzienniku. (po 4–7; **zablokowane przez Michała:** decyzja o wdrożeniu na dev, zgoda na Secret Managera, App Check)
 
 **Stan zadań na 2026-12-12 wieczorem** (numery commitów sprawdzone w `git log`; liczby testów pochodzą od sesji głównej, PM ich nie powtarzał, żeby nie zakłócać pracy Frontendu w `src/`):
 - **Zadanie 1 — zrobione**, commit `fad4ded`: `firebase-functions` 7 i `firebase-admin` 14, uśpiony kod z kwietnia w `functions/legacy/`, punkt wejścia `functions/lib/main.js`, mapy źródeł. Odstępstwo od kryterium: PM nie ma w ręku dowodu ponownego wdrożenia `ping` po aktualizacji ani listy podatności z `npm audit` — oba punkty przechodzą do zadania 8 i do długów.
@@ -54,37 +56,55 @@ Sprint nie zamyka F1 — do zamknięcia zostają pozycje z „Następne w kolejc
 - **Zadanie 6 — część kodowa zrobiona**, commit `09c9c15`: limity prób w kolekcji `rateLimits` (20 na 10 min na adres, 8 na 10 min na numer, 30 rezerwacji na godzinę na salon, 120 na 10 min na adres i 40 na 10 min na wizytę dla funkcji z tokenem); App Check pod jedną stałą `ENFORCE_APP_CHECK`, dziś wyłączony. Do zadania 8: włączenie App Check i decyzja, co z publicznym `ping` (nadal eksportowany, bez App Check).
 - **Zadanie 7 — zrobione w emulatorze.** Część 1 `74b8cbb`, część 2 `b9960a4`, część 3 `3b625ff` (formularz danych z wysyłką rezerwacji, ekran po rezerwacji, zarządzanie wizytą), poprawki Art Directora i Stylistki QA `8668a57` (teksty bez słowa „bezpłatnie", tymczasowy tekst zgody, „Dodaj do kalendarza" jako plik .ics tworzony w przeglądarce, „Pokaż na mapie", `viewport-fit=cover`, fokus w `@layer base`, katalog Nouvé 3986 px wysokości). Dowód: bramki na `8668a57` (lint 0, typecheck 0, `npm test` 713 testów w 33 plikach, build bez błędów — sesja główna); Frontend zgłasza 89 z 89 i 83 z 83 sprawdzeń Playwright oraz 39 z 39 dla poprawek. Zastrzeżenia: skrypty Playwright są poza repo, stany błędów sprawdzano na podstawionych odpowiedziach, a odbiór „dla prawdziwych klientek" czeka na dane salonu.
 - **Poprawki po drugim przeglądzie kodu**, commit `bc45e2b`: limit na wizytę liczony osobno dla każdego adresu (obca osoba nie zablokuje właścicielki wizyty); sufit salonu sprawdzany po rozpoznaniu ponowienia; kod `too_many_attempts` z opcjonalnym `scope: 'salon'`; adresy IPv6 liczone po prefiksie /64; skrypt `npm run functions:build:cloud`; nowe testy; opisy usług w seedzie. Bramki na `bc45e2b` (sesja główna): `test:rules` 263, `test:functions` 209, `functions:build` bez błędów.
-- **Zadanie 8 — nie zaczęte, zablokowane; jedyne otwarte zadanie sprintu.** Zakres rozszerzony o listę z sekcji „Znane ryzyka i długi → Do zadania 8".
+- **Zadanie 8 — w toku (stan 2026-12-13); jedyne otwarte zadanie sprintu.** Wdrożenie na `bookingapp-dev` wykonane i sprawdzone przez sesję główną, commity `4fd122c` (przygotowanie) i `9cb8d8e` (korekta ról), oba na `origin/main`.
+  - **Spełnione:** `firestore.indexes.json` z TTL liczników prób; reguły, indeksy, funkcje, hosting i dane salonu na dev; osobna komenda ładowania danych z próbą na sucho (`npm run seed:dev`, zapis dopiero z `--apply`); klucz HMAC jako sekret `BOOKING_HMAC_KEY` w Secret Manager; `curl` 200 dla `/`, `/b/atelier-nouve` i `/b/milosz-mma`; rezerwacja, zmiana terminu i odwołanie wobec żywych funkcji — **przez HTTP z nagłówkiem Origin strony dev, nie z przeglądarki**; komendy w Dzienniku.
+  - **Niespełnione — zadanie zostaje otwarte:** (1) rezerwacja, zmiana i odwołanie z prawdziwej przeglądarki na telefonie — formularza nie przeklikano na żywym adresie ani na telefonie, ani w przeglądarce na komputerze, więc wywołanie przez SDK z przeglądarki wobec chmury nadal nie ma dowodu; (2) werdykt Site QA „DEPLOY" — nie zlecony; (3) App Check — `ENFORCE_APP_CHECK = false`, czeka na Michała (konsola Firebase).
+  - **Niesprawdzone przy wdrożeniu:** czy limit na adres widzi prawdziwy adres IP klientki; faktyczne kasowanie liczników przez TTL (indeks był w stanie „CREATING"); Safari; alert budżetowy nieustawiony.
+  - **Otwarta bramka:** kodu `seed:dev` (`scripts/seed/seed-dev.ts`) nie przejrzał Code Reviewer, a skrypt pisze do bazy w chmurze.
 - **Poprawki z przeglądu kodu W1–W6** (przegląd `6a69288` i silnika) — naprawione w `09c9c15`. `npm run emulators` buduje functions i startuje emulator Functions na porcie 5001.
 
 **Kolejność i równoległość:**
 - **Od razu, równolegle:** zadanie 2 (Backend, pakiet `booking-core`), zadanie 1 (drugi Backend, `functions/` i zależności — po commicie szkieletu z zadania 2), zadanie 7 kroki 1–3 (Frontend, `src/`).
 - **Potem:** 3 (po 2) → 4 (po 1 i 3) → 5 i 6 równolegle (po 4). Frontend dołącza krok terminu po 3, wysyłkę po kontrakcie z 4, odwołanie po 5.
-- **Na końcu:** 8, gdy Michał odpowie. Bez odpowiedzi do 2026-12-23 zadanie 8 przechodzi na Sprint 3, a sprint zamyka się na emulatorze.
+- **Na końcu:** 8 — wdrożone 2026-12-13. Do zamknięcia zadania: test z telefonu (Michał albo Site QA z urządzeniem), werdykt Site QA, App Check. Jeśli App Check nie zostanie włączony do 2026-12-23, ta część zadania 8 przechodzi na Sprint 3, a reszta zamyka się po teście z telefonu i werdykcie Site QA.
 - Dwóch inżynierów Backend nie edytuje naraz tego samego katalogu: `packages/booking-core` (2, 3), `functions/` (1, potem 4, 5, 6), `shared-types` tylko w pierwszym commicie zadania 4 i przy polu `consultationServiceId` (zadanie 7 — zmiana typu, reguł i seeda idzie jednym commitem Backendu na prośbę Frontendu).
 
 **Bramki zamknięcia sprintu (nie zadania):**
-- Code Reviewer: zadania 2–6 oraz zaległy przegląd `b80c706` i `b7f2218` — bez BLOKUJĄCYCH, przed zadaniem 8. Stan 2026-12-12: przegląd `6a69288` i silnika zakończony werdyktem „można budować dalej" (token wyliczany zaakceptowany, W1–W6 naprawione w `09c9c15`); `09c9c15` przejrzany, znaleziska naprawione w `bc45e2b`. **Bramka otwarta: poprawek z `bc45e2b` nikt jeszcze nie przejrzał ponownie.** PM nie ma potwierdzenia, że przegląd objął `b80c706` i `b7f2218`.
+- Code Reviewer: zadania 2–6 oraz zaległy przegląd `b80c706` i `b7f2218` — bez BLOKUJĄCYCH, przed zadaniem 8. Stan 2026-12-12: przegląd `6a69288` i silnika zakończony werdyktem „można budować dalej" (token wyliczany zaakceptowany, W1–W6 naprawione w `09c9c15`); `09c9c15` przejrzany, znaleziska naprawione w `bc45e2b`. **Bramka otwarta: poprawek z `bc45e2b` nikt jeszcze nie przejrzał ponownie.** PM nie ma potwierdzenia, że przegląd objął `b80c706` i `b7f2218`. **Stan 2026-12-13: wdrożenie na dev odbyło się przed domknięciem tej bramki** (odstępstwo od „przed zadaniem 8"; dotyczy tylko dev, bez prawdziwych danych). Bramka nadal otwarta i rozszerzona o przegląd kodu `seed:dev` z `4fd122c`.
 - Art Director: zrzuty 375 px z zadania 7 — prostota i czytelność kroków (nie motyw). Stan 2026-12-12: części 2 i 3 zaakceptowane z poprawkami; decyzje do kroku terminu zapisane w `docs/brief-flow-rezerwacji.md`, punkt 12. **Bramka otwarta: poprawek z `8668a57` (zrzuty `popr-*`) Art Director jeszcze nie oglądał.**
 - Stylistka QA: zadanie 7 — przebieg i język bez BLOKERÓW. Stan 2026-12-12: werdykt „można pokazać salonowi po poprawkach tekstów (zrobione w `8668a57`), nie dla prawdziwych klientek" — brakuje cen, telefonu salonu, potwierdzenia wizyty i treści informacji o danych. Część zależna od odpowiedzi salonu (czasy, ceny, co wolno zarezerwować samodzielnie) zostaje otwarta i nie blokuje zamknięcia sprintu, blokuje zamknięcie F1.
 
 **Co zależy od odpowiedzi Kingi i Agi:** żadne zadanie nie czeka ze startem. Silnik i funkcje czytają wszystko z danych salonu, więc odpowiedzi 17 (bufor), 18 (sobota, godziny) i 19 (wyprzedzenie, termin odwołania) zmienią tylko wartości w seedzie. Odpowiedzi 3, 7 i 10 mogą zmienić warianty i podział usług na `instant`/`request` — dotyczy danych i tekstów w zadaniu 7, nie kodu. Odpowiedź 5 (druga klientka w czasie działania farby) nie zmienia v1: przerwę wypełnia tylko personel z panelu.
 
-## Znane ryzyka i długi (stan 2026-12-12)
+## Znane ryzyka i długi (stan 2026-12-13)
+
+### Ryzyko nowe (2026-12-13): lokalizacja bazy Firestore
+- **Baza Firestore w `bookingapp-dev` i `bookingapp-prod` leży w lokalizacji `nam5` (USA), a nie w UE** (ustalenie sesji głównej przy wdrożeniu). Dla dev nie blokuje — są tam wyłącznie dane fikcyjne. **Przed prawdziwymi klientkami baza prod musi powstać w UE.** Lokalizacji istniejącej bazy nie da się zmienić — trzeba ją utworzyć na nowo. To decyzja Michała i praca przed F4; do tego czasu na prod nie mogą trafić żadne dane klientek.
 
 ### Ryzyka przyjęte tymczasowo
 - **Numer telefonu nie jest weryfikowany do czasu SMS-ów w F4.** Można zarezerwować wizytę na cudzy numer albo wyczerpać komuś limit aktywnych rezerwacji. Kody błędów `phone_limit_reached` i `online_booking_blocked` zdradzają informację o numerze. Ryzyko przyjęła tymczasowo sesja główna; **do potwierdzenia przez Michała.**
 - Progi limitów prób są wartościami tymczasowymi, dobranymi bez danych o ruchu — do przeglądu po pierwszych tygodniach działania.
 
-### Do zadania 8 (wdrożenie na dev)
-- Włączenie Secret Managera i utworzenie sekretu `BOOKING_HMAC_KEY`; wdrożenie z flagą `BOOKING_FUNCTIONS_IN_CLOUD=true`.
-- **Flaga musi być ustawiona w procesie wdrożenia**, bo `firebase deploy` przebudowuje functions w `predeploy` bez niej. PowerShell: `$env:BOOKING_FUNCTIONS_IN_CLOUD = 'true'; npm run deploy:dev`. Zachowanie narzędzia Firebase przy wdrożeniu bez flagi, gdy funkcje rezerwacji są już w chmurze, nie było sprawdzone na żywo.
-- App Check: klucz reCAPTCHA, inicjalizacja we frontendzie, przełączenie `ENFORCE_APP_CHECK`; decyzja, co z publicznym `ping`.
-- Sprawdzenie, czy `rawRequest.ip` w chmurze to adres klientki, a nie adres pośrednika — od tego zależy sens limitu na adres.
-- Polityka TTL w Firestore na polu `rateLimits.expiresAt` (bez niej liczniki nie znikają).
-- Przepisanie `firestore.indexes.json` na nowy model.
-- Reguły, aplikacja i dane salonu wdrażane razem, nigdy osobno.
+### Zadanie 8 (wdrożenie na dev) — co zrobione, co zostało (2026-12-13)
+Zrobione przy wdrożeniu (fakty od sesji głównej):
+- Secret Manager włączony na `bookingapp-dev`, sekret `BOOKING_HMAC_KEY` w wersji 1; wdrożenie z flagą `BOOKING_FUNCTIONS_IN_CLOUD=true`. **Wartości sekretu nie wolno zmieniać bez planu migracji** (zmienia identyfikatory kart klientek).
+- TTL na polu `rateLimits.expiresAt` wdrożony w `firestore.indexes.json`; w chwili sprawdzenia w stanie „CREATING".
+- Reguły, aplikacja i dane salonu wdrożone razem.
+
+Zostało:
+- App Check: klucz reCAPTCHA, inicjalizacja we frontendzie, przełączenie `ENFORCE_APP_CHECK`; decyzja, co z publicznym `ping` — czeka na Michała.
+- Rezerwacja, zmiana i odwołanie kliknięciami na żywym adresie z prawdziwego telefonu (w tym Safari); werdykt Site QA.
+- Sprawdzenie, czy limit na adres widzi adres klientki, a nie adres pośrednika. Z bazy nie da się tego odczytać, bo identyfikatory liczników są skrótami — potrzebny osobny test (na przykład dwa urządzenia w różnych sieciach albo tymczasowy wpis diagnostyczny bez danych osobowych).
+- Potwierdzenie, że TTL faktycznie kasuje liczniki (po przejściu indeksu ze stanu „CREATING"; sprawdzić nie wcześniej niż po dobie, bo kasowanie przez TTL nie jest natychmiastowe).
+- Pięć starych indeksów złożonych z kwietnia zostało na dev (wdrożenie bez `--force` ich nie usuwa) — do posprzątania.
+- Stare kolekcje główne z kwietnia (`availability`, `services`, `trainers`) zostały w bazie dev nietknięte — do usunięcia po decyzji. W `firestore.rules` w repo nie ma dla nich żadnej reguły zezwalającej (sprawdzone przez PM w pliku), więc powinny być zamknięte; odczytu na żywo nikt nie próbował.
+- Kopia dokumentu `tenants/milosz-mma` sprzed nadpisania leży poza repo w katalogu tymczasowym sesji głównej — katalog może zniknąć; jeśli kopia ma zostać, trzeba ją przenieść w trwałe miejsce poza repo.
 - Ograniczenie CORS funkcji do domen salonu, gdy domeny będą znane.
+
+**Uwagi operacyjne po wdrożeniu (obowiązują przy każdym kolejnym `deploy:dev`):**
+- **Zawsze z flagą.** Wdrożenie bez `BOOKING_FUNCTIONS_IN_CLOUD=true` zaproponuje usunięcie czterech funkcji rezerwacji, a z `--force` je usunie. PowerShell: `$env:BOOKING_FUNCTIONS_IN_CLOUD = 'true'; npm run deploy:dev`. Bash: `BOOKING_FUNCTIONS_IN_CLOUD=true npm run deploy:dev`.
+- **Hosting nie ma `predeploy`** — przed wdrożeniem trzeba ręcznie `npm run build`, inaczej pójdzie stara zawartość `dist/`. (Functions mają `predeploy` z typecheckiem i buildem.)
+- Nie używać `--force` bez decyzji: usuwa funkcje spoza bundla i stare indeksy.
 
 ### Długi techniczne
 - Brak skryptu migracyjnego na wypadek rotacji klucza HMAC: po zmianie klucza identyfikatory klientek przestają się zgadzać z istniejącymi kartami.
@@ -96,7 +116,7 @@ Sprint nie zamyka F1 — do zamknięcia zostają pozycje z „Następne w kolejc
 - Zmiana `slotStepMin` na rzadszą siatkę zablokuje zmianę terminu online dla wizyt umówionych na starej siatce.
 - Plik .ics z „Dodaj do kalendarza" nie był otwierany w żadnej aplikacji kalendarza.
 - Bezpieczny margines dolny (`viewport-fit=cover` dodane w `8668a57`) niesprawdzony na iPhonie.
-- Stany błędów flow sprawdzane na podstawionych odpowiedziach, nie na prawdziwych błędach serwera.
+- Stany błędów flow sprawdzane na podstawionych odpowiedziach, nie na prawdziwych błędach serwera. (2026-12-13: same funkcje na dev zwracają poprawne kody błędów przez HTTP — `slot_unavailable/collision`, 404 `booking_not_found`; reakcji strony na nie w przeglądarce nadal nikt nie oglądał.)
 - Salon nie dostaje powiadomienia o nowej rezerwacji, dopóki nie ma panelu (F2) i powiadomień (F4).
 - Skrypty Playwright (sprawdzenia flow zgłoszone przez Frontend) istnieją poza repo.
 - `npm audit fix` w katalogu głównym — niezrobione.
@@ -110,17 +130,18 @@ Sprint nie zamyka F1 — do zamknięcia zostają pozycje z „Następne w kolejc
 
 ## Czeka na Michała
 
-### KOREKTA RÓL (2026-12-13, od Michała) — do zrobienia przed seedem na dev
-**Kinga = fryzjerstwo, Aga (Agnieszka) = styl i moda** — odwrotnie, niż przyjęto z ulotki. Poprawione: `docs/salon-atelier-nouve.md` i podgląd w `preview/`. **Do poprawy przez sesję prowadzącą sprint** (pliki w trakcie zmian, celowo nieruszane): `scripts/seed/seed-data.ts` (przypisanie usług do osób, ok. linii 415–445), tabela usług i imiona w pytaniach w `docs/model-uslug.md`, imiona w testach (`functions/test/`, `packages/booking-core/`, `src/lib/*.test.ts`), wzmianki w `CLAUDE.md`, `docs/blueprint.md` i plikach agentów. Lista pytań do salonu z poprawnymi rolami: `docs/lista-dla-salonu.md`. Nowość: Aga będzie miała osobny sklep (butik vintage & premium, stacjonarnie i online) — podgląd w `preview/nouve/butik/`, poza zakresem v1 rezerwacji.
+### KOREKTA RÓL (2026-12-13, od Michała) — ZROBIONE, commit `9cb8d8e`
+**Kinga = fryzjerstwo, Aga (Agnieszka) = styl i moda** — odwrotnie, niż przyjęto z ulotki. Poprawione wcześniej: `docs/salon-atelier-nouve.md` i podgląd w `preview/` (commit `3f7ad96`). Poprawione w `9cb8d8e` przez sesję prowadzącą sprint: seed, testy, `docs/model-uslug.md`, `docs/blueprint.md`, `CLAUDE.md`, `.claude/agents/art-director.md`. Dane na `bookingapp-dev` załadowano już z poprawnym przypisaniem — na żywym adresie krok terminu pokazuje podcięcie grzywki u Kingi i analizę kolorystyczną u Agi. Lista pytań do salonu z poprawnymi rolami: `docs/lista-dla-salonu.md`. Nowość: Aga będzie miała osobny sklep (butik vintage & premium, stacjonarnie i online) — podgląd w `preview/nouve/butik/`, poza zakresem v1 rezerwacji (Icebox: sklep vintage online). Statyczny podgląd dla salonu żyje w `preview/` i nie dotyka aplikacji, reguł ani funkcji.
 
+Krótka, ponumerowana lista decyzji jest w `docs/HANDOFF.md`; niżej szczegóły i daty zgłoszenia.
 
-Krótka, ponumerowana lista dziewięciu decyzji jest w `docs/HANDOFF.md`; niżej szczegóły i daty zgłoszenia.
+### Blokują zamknięcie zadania 8 Sprintu 2
+- (2026-12-12) **App Check na `bookingapp-dev`** — rejestracja aplikacji internetowej i klucza reCAPTCHA wymaga kliknięcia w konsoli Firebase. Dziś funkcje rezerwacji na dev są publiczne bez App Check; chronią je tylko limity prób.
+- (2026-12-13) **Test z prawdziwego telefonu na `https://bookingapp-dev.web.app/b/atelier-nouve`** — rezerwacja, zmiana terminu i odwołanie kliknięciami (najlepiej iPhone z Safari). Wpisywać wyłącznie dane fikcyjne; rekord testowy do usunięcia po teście. Może to zrobić Michał albo Site QA, jeśli dostanie urządzenie.
+- (2026-12-11) **Alert budżetowy na koncie rozliczeniowym `01D17A-035BE9-7F17ED`** — nadal nieustawiony, a funkcje publiczne już działają w chmurze. Rekomendacja: ustawić od razu — to jedyne zabezpieczenie kosztów przy nadużyciu, dopóki App Check jest wyłączony.
 
-### Blokują zadanie 8 Sprintu 2 (pierwsza rezerwacja na dev)
-- (2026-12-12) **Decyzja: czy wdrożyć nową stronę, reguły i dane salonu na `bookingapp-dev`.** Rekomendacja: tak, po odbiorze zadania 7 — bez wdrożenia nie sprawdzimy rezerwacji z telefonu.
-- (2026-12-11) **Zgoda na włączenie API Secret Manager na `bookingapp-dev`.** Bez niej funkcje rezerwacji nie wyjdą poza emulator (klucz `BOOKING_HMAC_KEY`). Koszt jednego sekretu powinien mieścić się w darmowym limicie — potwierdzić w cenniku przy włączaniu.
-- (2026-12-12) **App Check na `bookingapp-dev`** — rejestracja aplikacji internetowej i klucza reCAPTCHA wymaga kliknięcia w konsoli Firebase.
-- (2026-12-11) **Alert budżetowy na koncie rozliczeniowym `01D17A-035BE9-7F17ED`** — ustawić przed zadaniem 8.
+### Decyzja przed F4: lokalizacja bazy prod
+- (2026-12-13) **Baza Firestore w `bookingapp-prod` (i w dev) leży w `nam5` (USA).** Przed prawdziwymi klientkami baza prod musi powstać w UE; lokalizacji istniejącej bazy nie da się zmienić, trzeba ją utworzyć na nowo. Rekomendacja: nowa baza prod w UE przed F4, razem z włączeniem planu Blaze na prod — dane klientek salonu z Krosna nie powinny leżeć poza UE. Dev może zostać w `nam5`, dopóki są tam wyłącznie dane fikcyjne. Sposób (nowa baza w tym samym projekcie albo nowy projekt) do rozpoznania przez Backend, zanim Michał zdecyduje.
 
 ### Blokują pokazanie flow prawdziwym klientkom
 - (2026-12-12) **Nazwa prawna administratora danych i treść informacji o danych** — dziś strona informacji o danych jest zaślepką, a tekst zgody jest tymczasowy.
@@ -128,10 +149,10 @@ Krótka, ponumerowana lista dziewięciu decyzji jest w `docs/HANDOFF.md`; niżej
 - (2026-12-12) **Potwierdzenie ryzyka niezweryfikowanego numeru telefonu do F4** (opis w „Znane ryzyka i długi").
 
 ### Do decyzji, nie blokują sprintu
-- (2026-12-11) **Wypchnięcie commitów na `origin/main`** — dziś 28 lokalnych commitów (cały Sprint 1 i Sprint 2) istnieją tylko na tym komputerze. Rekomendacja: wypchnąć teraz — to jedyna kopia pracy.
 - (2026-12-12) Osiągnięcia trenera w `src/themes/cage/content.ts` — niewyświetlane, wymagają potwierdzenia treści, zanim trafią na stronę MMA. Niski priorytet.
 
 ### Odpowiedzi Kingi i Agi — dwie tury pytań w `docs/model-uslug.md` (Michał wysyła sam, decyzja 2026-12-12; odpowiedzi jeszcze nie ma)
+- **Stan 2026-12-13:** druga tura w `docs/model-uslug.md` ma już poprawne imiona (po korekcie ról); Michał dostał poprawioną wiadomość 2026-12-13 i przyśle odpowiedzi.
 - **Najpierw:** 3 (progi długości włosów), 5 (druga klientka w czasie działania farby), 7 i 10 (co klientka rezerwuje sama, a co po konsultacji), 17 (czas między klientkami), 18 (sobota, godziny obu osób), 19 (minimalne wyprzedzenie, termin odwołania).
 - **Przed odbiorem flow klientki przez Stylistkę QA (zamknięcie F1):** 1, 2, 4, 6, 8, 9, 11, 12, 14, 15.
 - **Mogą poczekać:** 16 — przed F2; 20 — przed F4; 13 — pozycja z Icebox.
@@ -148,7 +169,7 @@ Krótka, ponumerowana lista dziewięciu decyzji jest w `docs/HANDOFF.md`; niżej
 - (2026-12-11) Model rozliczenia z salonem — przed F4.
 - (2026-12-11) Plan Blaze na `bookingapp-prod` — przed F4.
 
-Załatwione: plan Blaze na `bookingapp-dev` (2026-12-11); Node 24 dla Functions (decyzja 2026-12-12, blueprint D8); sposób wysłania pytań do salonu (2026-12-12). Ustalone wcześniej: import z Booksy po starcie (D5), bez blokady zasobów w v1 (D7).
+Załatwione: plan Blaze na `bookingapp-dev` (2026-12-11); Node 24 dla Functions (decyzja 2026-12-12, blueprint D8); sposób wysłania pytań do salonu (2026-12-12); wypchnięcie commitów na `origin/main` (2026-12-13, `main` = `origin/main` na `9cb8d8e`); Secret Manager na `bookingapp-dev` z sekretem `BOOKING_HMAC_KEY` (2026-12-13); wdrożenie strony, reguł i danych na `bookingapp-dev` (2026-12-13); korekta ról Kingi i Agi (2026-12-13, `9cb8d8e`). Ustalone wcześniej: import z Booksy po starcie (D5), bez blokady zasobów w v1 (D7).
 
 ## Następne w kolejce
 
@@ -166,7 +187,12 @@ Załatwione: plan Blaze na `bookingapp-dev` (2026-12-11); Node 24 dla Functions 
 - [M][Backend] Przeniesienie do `booking-core` pomocników z `src/lib/slotCalendar.ts` (powód niedostępności dnia, pomocniki tygodnia, najbliższy wolny termin, porównanie stref) z testami vitest — po scommitowaniu części 3 flow.
 - [S][Backend] Skrypt migracyjny na rotację klucza HMAC (przeliczenie identyfikatorów kart klientek) — przed startem produkcyjnym.
 - [S][Site QA] Sprawdzenie na iPhonie: bezpieczny margines dolny, dolny pasek w Safari, otwarcie pliku .ics w kalendarzu; przegląd z czytnikiem ekranu.
-- [S][Code Reviewer] Ponowny przegląd `bc45e2b`; [S][Art Director] ocena zrzutów `popr-*` po `8668a57` — domknięcie bramek Sprintu 2.
+- [S][Code Reviewer] Ponowny przegląd `bc45e2b` oraz przegląd kodu `seed:dev` z `4fd122c` (skrypt pisze do bazy w chmurze: blokada projektu, próba na sucho, nadpisywanie istniejących dokumentów); [S][Art Director] ocena zrzutów `popr-*` po `8668a57` — domknięcie bramek Sprintu 2. Kryterium: werdykty bez BLOKUJĄCYCH.
+- [S][Site QA] Kontrola żywego adresu `https://bookingapp-dev.web.app` po wdrożeniu 2026-12-13: widok telefonu, dostępność, Lighthouse, dane osobowe, przejście rezerwacji kliknięciami. Kryterium: werdykt DEPLOY albo lista blokerów (kryterium zadania 8).
+- [S][Backend] Sprzątanie dev po wdrożeniu: pięć starych indeksów złożonych z kwietnia, stare kolekcje główne (`availability`, `services`, `trainers`), potwierdzenie stanu indeksu TTL i kasowania liczników. Kryterium: lista indeksów na dev zgodna z `firestore.indexes.json`; usuwanie kolekcji dopiero po zgodzie Michała.
+- [S][Backend] Sprawdzenie, czy limit prób na adres widzi adres klientki, a nie pośrednika. Kryterium: dowód z dwóch różnych sieci albo z wpisu diagnostycznego bez danych osobowych.
+- [S][Backend] Rozpoznanie, jak przenieść bazę prod do UE (nowa baza w projekcie albo nowy projekt, skutki dla hostingu, funkcji i reguł) — tylko notatka z rekomendacją dla Michała, bez zmian w chmurze. Przed F4.
+- [S][Backend] `predeploy` dla hostingu albo skrypt `deploy:dev`, który sam buduje aplikację i ustawia flagę `BOOKING_FUNCTIONS_IN_CLOUD` — żeby wdrożenie bez flagi nie mogło usunąć funkcji rezerwacji. Kryterium: `npm run deploy:dev` bez ręcznych kroków daje ten sam zestaw pięciu funkcji.
 - [S][Backend] Pole rodzaju wariantów w `Model.Service` (np. `variantKind`) z regułami i seedem, żeby nagłówek kroku mógł brzmieć „Wybierz długość włosów".
 - [M][Backend + Frontend] Teksty zależne od salonu z `src/lib/salonTexts.ts` do dokumentu salonu — przed drugim salonem albo w F3, co nastąpi wcześniej.
 - [S][Backend] `npm audit fix` w katalogu głównym i lista podatności z podziałem „kod wdrażany / narzędzia / uśpione" (zaległe kryterium zadania 1).
@@ -248,3 +274,18 @@ Załatwione: plan Blaze na `bookingapp-dev` (2026-12-11); Node 24 dla Functions 
   - bramki: Code Reviewer przejrzał `6a69288` i `09c9c15`, znaleziska naprawione, `bc45e2b` bez ponownego przeglądu; Art Director zaakceptował części 2 i 3 z poprawkami, `8668a57` jeszcze nie oglądał; Stylistka QA: „można pokazać salonowi, nie dla prawdziwych klientek"
   - nic nie wypchnięto i nic nie wdrożono
 - 2026-12-12 (zamknięcie sesji) — druga tura pytań do salonu (21 pytań) dopisana do `docs/model-uslug.md`; rekomendacje Stylistki QA zapisane jako pytania, nie jako ustalenia
+- 2026-12-13 — **korekta ról od Michała: Kinga = fryzjerstwo, Aga = styl i moda.** Podgląd i `docs/salon-atelier-nouve.md` w `3f7ad96` (osobna sesja; także strona butiku Agi w `preview/nouve/butik/`); seed, testy, `docs/model-uslug.md`, `docs/blueprint.md`, `CLAUDE.md`, `.claude/agents/art-director.md` w `9cb8d8e`. Druga tura pytań ma poprawne imiona; Michał dostał poprawioną wiadomość do salonu
+- 2026-12-13 — **Sprint 2 wdrożony na `bookingapp-dev`; zadanie 8 w toku** (wszystko niżej wykonała i sprawdziła sesja główna, o ile nie zaznaczono inaczej):
+  - commity na `origin/main`: `4fd122c` (`npm run seed:dev` z próbą na sucho, TTL liczników prób w `firestore.indexes.json`, `preview/**` poza lintem) i `9cb8d8e` (korekta ról). PM: `git rev-parse main origin/main` → oba `9cb8d8e`, `git status --short` puste przed edycją dokumentów
+  - bramki przed commitem: `npm run lint` kod 0, `npm run typecheck` kod 0, `npm test` 34 pliki / 746 testów, `npm run build` kod 0, `npm run functions:build` kod 0, `npm run test:rules` 263, `npm run test:functions` 5 plików / 214
+  - Secret Manager włączony na `bookingapp-dev`; sekret `BOOKING_HMAC_KEY` w wersji 1 utworzony przez gcloud; przy wdrożeniu CLI samo nadało kontu funkcji dostęp do sekretu
+  - dane: `npm run seed:dev -- --apply` → 43 dokumenty (`atelier-nouve` 35, `milosz-mma` 8), odczyt kontrolny zgodny. Nadpisany jeden istniejący dokument `tenants/milosz-mma` (stary model); kopia sprzed nadpisania poza repo, w katalogu tymczasowym sesji. Stare kolekcje główne z kwietnia (`availability`, `services`, `trainers`) nietknięte
+  - wdrożenie: `BOOKING_FUNCTIONS_IN_CLOUD=true npm run deploy:dev -- --non-interactive` → kod 0. Wdrożone: reguły Firestore; indeksy (TTL na `rateLimits.expiresAt`, stan „CREATING" w chwili sprawdzenia); pięć funkcji w `europe-central2` na Node 24 (`ping`, `createBooking`, `getBooking`, `cancelBooking`, `rescheduleBooking`); hosting. Pięć starych indeksów złożonych z kwietnia zostało (wdrożenie bez `--force`)
+  - `curl` → 200 dla `https://bookingapp-dev.web.app/`, `/b/atelier-nouve`, `/b/milosz-mma` (powtórzone przez PM 2026-12-13: trzy razy 200); `ping` → 200
+  - rezerwacja przez HTTP wobec żywych funkcji, z nagłówkiem Origin strony dev, dane fikcyjne: utworzenie 200; ponowienie z tym samym kluczem zwraca tę samą rezerwację; druga rezerwacja tego terminu odrzucona `slot_unavailable/collision`; odczyt 200; zły token 404 `booking_not_found`; zmiana terminu 200; odwołanie 200; dokument dnia po odwołaniu ma pustą listę zajętości. Rekordy testowe (rezerwacja i karta klientki) usunięte z bazy po teście
+  - reguły na żywo: odczyt bez logowania `rateLimits`, `clients`, `bookings` → 403; salon, usługi, dokumenty dni → 200. Logi funkcji bez imienia i telefonu. Liczniki prób powstają (create-ip, create-phone, create-tenant, manage-ip, manage-booking)
+  - przeglądarka Chromium 375 px na żywym adresie: katalog Nouvé, krok terminu u Kingi (podcięcie grzywki) i u Agi (analiza kolorystyczna), strona MMA — z danych z chmury; zrzuty w `C:\Users\mikep\Downloads\bookingapp-zrzuty-2026-12-12\dev-live\`
+  - **niesprawdzone:** przejście formularza rezerwacji kliknięciami w przeglądarce na żywym adresie; prawdziwy telefon i Safari; czy limit na adres widzi prawdziwy adres IP klientki; faktyczne kasowanie przez TTL; werdykt Site QA; App Check (wyłączony — PM potwierdził w pliku `ENFORCE_APP_CHECK = false`); alert budżetowy
+  - **ustalenie:** baza Firestore w `bookingapp-dev` i `bookingapp-prod` leży w `nam5` (USA) → ryzyko i decyzja Michała przed F4
+  - **uwaga operacyjna:** `deploy:dev` bez `BOOKING_FUNCTIONS_IN_CLOUD=true` zaproponuje usunięcie funkcji rezerwacji (z `--force` usunie); hosting nie ma `predeploy` (PM potwierdził w `firebase.json`: `predeploy` jest tylko przy functions) — przed wdrożeniem ręcznie `npm run build`
+  - odstępstwo zapisane przez PM: wdrożenie odbyło się przy otwartej bramce Code Reviewera (`bc45e2b` bez ponownego przeglądu, `seed:dev` bez przeglądu) i bez ustawionego alertu budżetowego
