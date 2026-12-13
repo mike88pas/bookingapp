@@ -255,3 +255,4 @@ body.no-sticky footer{padding-bottom:3.5rem}
   .rise{opacity:1;transform:none}
   @view-transition{navigation:none}
 }
+.on-photo .eyebrow{color:var(--on-dark);text-shadow:0 1px 8px rgba(42,33,28,.6)}
