@@ -3,6 +3,9 @@
 ## KOREKTA RÓL 2026-12-13 — zrobione
 Michał poprawił: **Kinga = fryzjerstwo, Aga = styl i moda** (było odwrotnie). Korekta jest wprowadzona wszędzie: `docs/salon-atelier-nouve.md` i podgląd w `3f7ad96`; seed, testy, `docs/model-uslug.md`, `docs/blueprint.md`, `CLAUDE.md` i `.claude/agents/art-director.md` w `9cb8d8e`; dane na `bookingapp-dev` załadowano już z poprawnym przypisaniem. Osobna sesja rozbudowała statyczny podgląd dla salonu (`preview/`, strona salonu + butik Agi w `preview/nouve/butik/`, kanał podglądu `nouve` na Firebase Hosting); nie dotyka aplikacji, reguł ani funkcji. Butik Agi (vintage & premium, stacjonarnie i online) jest poza zakresem v1 rezerwacji. Lista pytań dla salonu z poprawnymi rolami: `docs/lista-dla-salonu.md`.
 
+## PODGLĄD DLA SALONU I DANE Z BOOKSY — przekazane 2026-12-13
+Sesja budująca statyczny podgląd została zamknięta; dalej prowadzi go ta instancja. **Komplet wytycznych: `preview/README.md`.** Najważniejsze: (1) w `docs/booksy-profil.md` jest prawdziwy cennik salonu (32 usługi z czasem i ceną) i prawdziwe godziny otwarcia — dane startowe aplikacji mają jeszcze usługi przykładowe i stare godziny; (2) podgląd wgrywa się osobnym poleceniem z `preview/`, które nie dotyka funkcji ani reguł; (3) Michał dorzuca zdjęcia z OpenArt do `Downloads` — instrukcja wstawiania w `preview/README.md`; (4) commity podglądu od `65b6e6c` są lokalne, do wypchnięcia.
+
 ## Gdzie jesteśmy
 **Sprint 2 (F1, rdzeń rezerwacji, do 2026-12-23) jest wdrożony na `bookingapp-dev` i rezerwacja działa w chmurze** (2026-12-13). Na dev są: nowe reguły Firestore, indeksy, pięć funkcji w `europe-central2` na Node 24 (`ping`, `createBooking`, `getBooking`, `cancelBooking`, `rescheduleBooking`), hosting z nową aplikacją i dane obu salonów (43 dokumenty). Adres: `https://bookingapp-dev.web.app/b/atelier-nouve` i `/b/milosz-mma`. Wszystko jest wypchnięte: `main` = `origin/main`, ostatni commit `9cb8d8e`.
 
