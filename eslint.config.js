@@ -16,6 +16,8 @@ export default tseslint.config(
       'coverage/**',
       '.firebase/**',
       'public/**',
+      // Statyczny podgląd dla salonu (osobny kanał Firebase), poza bramkami aplikacji.
+      'preview/**',
     ],
   },
 

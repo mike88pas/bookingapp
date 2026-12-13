@@ -25,9 +25,6 @@ import {
   addDays,
   dateInZone,
   dayOfWeek,
-  hasErrors,
-  validateService,
-  validateWeeklyAvailability,
   zonedToInstant,
 } from '../../packages/booking-core/src/index.ts';
 import { paths, SLOT_STEP_MIN } from '../../packages/shared-types/src/model/index.ts';
@@ -42,10 +39,10 @@ import type {
   StaffClaims,
   StaffPrivate,
   TimeBlock,
-  WeeklyAvailability,
 } from '../../packages/shared-types/src/model/index.ts';
 import { EMULATOR_TEST_SALONS, SALONS } from './seed-data.ts';
 import type { SeedBooking, SeedSalon } from './seed-data.ts';
+import { buildPublicDocs, fail } from './seed-public.ts';
 
 // ------------------------------------------------------------
 // 1. Blokada: tylko emulator
@@ -142,10 +139,6 @@ interface TenantDocs {
   dates: DateString[];
 }
 
-function fail(message: string): never {
-  throw new Error(`Błąd danych seeda: ${message}`);
-}
-
 function withinRanges(interval: MinuteRange, ranges: MinuteRange[]): boolean {
   return ranges.some((r) => interval.startMin >= r.startMin && interval.endMin <= r.endMin);
 }
@@ -154,64 +147,12 @@ function buildTenantDocs(salon: SeedSalon, now: Timestamp): TenantDocs {
   const tid = salon.tenant.id;
   const timezone = salon.tenant.timezone;
   const today = dateInZone(Date.now(), timezone);
-  const docs = new Map<string, object>();
-
-  docs.set(paths.tenant(tid), { ...salon.tenant, createdAt: now, updatedAt: now });
-
-  for (const category of salon.categories) {
-    docs.set(paths.category(tid, category.id), category);
-  }
-
-  const categoryIds = new Set(salon.categories.map((c) => c.id));
+  // Dokumenty publiczne (salon, kategorie, usługi, personel, grafik) wraz
+  // z kontrolami — wspólne z seedem projektu dev (seed-public.ts).
+  const publicDocs = buildPublicDocs(salon, now);
+  const docs = publicDocs.docs;
   const staffById = new Map(salon.staff.map((s) => [s.id, s]));
-  for (const service of salon.services) {
-    if (!categoryIds.has(service.categoryId)) fail(`${service.id}: nieznana kategoria`);
-    if (service.staffIds.length === 0) fail(`${service.id}: brak osób`);
-    for (const sid of service.staffIds) {
-      if (!staffById.has(sid)) fail(`${service.id}: nieznana osoba ${sid}`);
-    }
-    if (service.bookingMode === 'instant' && service.variants.length === 0) {
-      fail(`${service.id}: usługa instant bez wariantu`);
-    }
-    if (service.bufferAfterMin % SLOT_STEP_MIN !== 0) fail(`${service.id}: bufor poza siatką`);
-    for (const variant of service.variants) {
-      if (variant.segments.length === 0) fail(`${service.id}/${variant.id}: brak segmentów`);
-      for (const segment of variant.segments) {
-        if (segment.durationMin <= 0 || segment.durationMin % SLOT_STEP_MIN !== 0) {
-          fail(`${service.id}/${variant.id}: czas poza siatką ${SLOT_STEP_MIN} min`);
-        }
-      }
-    }
-    // Te same walidatory, przez które dokument przejdzie w transakcji rezerwacji.
-    const issues = validateService(service, { slotStepMin: salon.tenant.bookingLimits.slotStepMin });
-    if (hasErrors(issues)) {
-      fail(`${service.id}: ${issues.map((i) => `${i.path} ${i.code}`).join(', ')}`);
-    }
-    docs.set(paths.service(tid, service.id), { ...service, updatedAt: now });
-  }
   const serviceById = new Map(salon.services.map((s) => [s.id, s]));
-
-  // `consultationServiceId`: tylko przy usłudze „na zapytanie" i tylko na
-  // aktywną usługę `instant` tego samego salonu.
-  for (const service of salon.services) {
-    const targetId = service.consultationServiceId;
-    if (targetId === undefined) continue;
-    if (service.bookingMode !== 'request') {
-      fail(`${service.id}: consultationServiceId przy usłudze, która nie jest „na zapytanie"`);
-    }
-    const target = serviceById.get(targetId) ?? fail(`${service.id}: nieznana konsultacja ${targetId}`);
-    if (target.bookingMode !== 'instant' || !target.active) {
-      fail(`${service.id}: konsultacja ${targetId} nie jest rezerwowalna online`);
-    }
-  }
-
-  for (const person of salon.staff) {
-    docs.set(paths.staff(tid, person.id), person);
-    const days = salon.weekly[person.id] ?? fail(`${person.id}: brak godzin pracy`);
-    if (hasErrors(validateWeeklyAvailability({ days }))) fail(`${person.id}: zepsute godziny pracy`);
-    const weekly: WeeklyAvailability = { days, updatedAt: now };
-    docs.set(paths.weeklyAvailability(tid, person.id), weekly);
-  }
 
   // Konto bez `staffId` (testowe konto roli `staff`) nie ma profilu ani
   // dokumentu `staffPrivate` — istnieje tylko w emulatorze Auth.
@@ -404,12 +345,12 @@ function buildTenantDocs(salon: SeedSalon, now: Timestamp): TenantDocs {
   return {
     docs,
     expected: {
-      'tenant (dokument salonu)': 1,
-      categories: salon.categories.length,
-      services: salon.services.length,
-      staff: salon.staff.length,
+      'tenant (dokument salonu)': publicDocs.expected['tenant (dokument salonu)'],
+      categories: publicDocs.expected.categories,
+      services: publicDocs.expected.services,
+      staff: publicDocs.expected.staff,
       staffPrivate: accountByStaff.size,
-      'staff/*/availability': salon.staff.length,
+      'staff/*/availability': publicDocs.expected['staff/*/availability'],
       'staff/*/days': dayEntries.size,
       bookings: salon.bookings.length,
       blocks: salon.blocks.length,

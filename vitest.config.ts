@@ -51,6 +51,19 @@ const functionsEmulatorProject = process.env.FIRESTORE_EMULATOR_HOST
           hookTimeout: 30_000,
         },
       },
+      {
+        // Seed projektu dev: klient REST Firestore wobec emulatora (to samo API co w chmurze).
+        resolve: { alias },
+        test: {
+          name: 'seed-emulator',
+          environment: 'node',
+          include: ['scripts/**/*.emu.test.ts'],
+          exclude,
+          fileParallelism: false,
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
+        },
+      },
     ]
   : [];
 
@@ -85,6 +98,16 @@ export default defineConfig({
           environment: 'node',
           include: ['packages/*/src/**/*.test.ts'],
           exclude,
+        },
+      },
+      {
+        // skrypty (seed): testy bez emulatora
+        resolve: { alias },
+        test: {
+          name: 'scripts',
+          environment: 'node',
+          include: ['scripts/**/*.test.ts'],
+          exclude: [...exclude, 'scripts/**/*.emu.test.ts'],
         },
       },
       ...rulesProject,
