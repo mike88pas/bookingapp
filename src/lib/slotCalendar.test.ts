@@ -545,3 +545,76 @@ describe('zepsuty dokument dnia', () => {
     expect(dayState(ctx, '2026-12-14', NOW, bothBroken).status).toBe('full');
   });
 });
+
+describe('długa usługa i daleki horyzont (godziny Atelier Nouvé)', () => {
+  /** Wt. i śr. 8–18, pon., czw., pt. 8–16, sob. 8–13. */
+  const NOUVE_HOURS: Model.WeeklyAvailability['days'] = {
+    mon: [{ startMin: h(8), endMin: h(16) }],
+    tue: [{ startMin: h(8), endMin: h(18) }],
+    wed: [{ startMin: h(8), endMin: h(18) }],
+    thu: [{ startMin: h(8), endMin: h(16) }],
+    fri: [{ startMin: h(8), endMin: h(16) }],
+    sat: [{ startMin: h(8), endMin: h(13) }],
+    sun: [],
+  };
+  const LIMITS_180 = { slotStepMin: 15, minLeadMin: 120, horizonDays: 180 };
+  const long = context({
+    limits: LIMITS_180,
+    segments: [{ kind: 'work', durationMin: 390 }],
+    staff: [person({ staffId: 'aga', weekly: { days: NOUVE_HOURS } })],
+  });
+
+  it('usługa 6 godz. 30 min: mało godzin w dni 8–16 i 8–18, sobota 8–13 bez terminu', () => {
+    const week = weekStates(long, '2026-12-14', NOW, {});
+    const byDate = Object.fromEntries(week.map((day) => [day.date, day]));
+    // Poniedziałek 8–16: start najpóźniej o 9:30.
+    expect(byDate['2026-12-14'].slots).toEqual([h(8), h(8, 15), h(8, 30), h(8, 45), h(9), h(9, 15), h(9, 30)]);
+    // Wtorek 8–18: start najpóźniej o 11:30.
+    expect(byDate['2026-12-15'].slots[0]).toBe(h(8));
+    expect(byDate['2026-12-15'].slots.at(-1)).toBe(h(11, 30));
+    // Sobota pracująca, ale za krótka: „brak wolnych godzin", nie „nie przyjmujemy".
+    expect(byDate['2026-12-19'].status).toBe('full');
+    expect(byDate['2026-12-20'].status).toBe('closed');
+  });
+
+  it('jedna wizyta w środku dnia zamyka cały dzień dla długiej usługi', () => {
+    const busy: WeekBusy = {
+      aga: { '2026-12-14': [{ startMin: h(11), endMin: h(12), kind: 'work', ref: 'b1' }] },
+    };
+    expect(dayState(long, '2026-12-14', NOW, busy).status).toBe('full');
+    expect(dayState(long, '2026-12-15', NOW, busy).status).toBe('available');
+  });
+
+  it('tydzień bez terminu: najbliższy wolny termin wskazuje dzień w następnym tygodniu', () => {
+    const blockedDay = (date: string) => ({
+      [date]: [{ startMin: h(11), endMin: h(12), kind: 'block' as const, ref: 'blk' }],
+    });
+    const busy: WeekBusy = {
+      aga: Object.assign(
+        {},
+        ...['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18'].map(blockedDay)
+      ),
+    };
+    const first = weekStates(long, '2026-12-14', NOW, busy);
+    expect(firstAvailableDay(first)).toBeNull();
+    const weeks: Record<string, DayState[]> = {
+      '2026-12-07': weekStates(long, '2026-12-07', NOW, busy),
+      '2026-12-14': first,
+      '2026-12-21': weekStates(long, '2026-12-21', NOW, busy),
+    };
+    expect(
+      nearestFreeSlot(['2026-12-07', '2026-12-14', '2026-12-21'], (week) => weeks[week])
+    ).toEqual({ status: 'found', date: '2026-12-21', startMin: h(8) });
+  });
+
+  it('horyzont 180 dni: 27 tygodni do przejrzenia, ostatni dzień rezerwacji i dzień za nim', () => {
+    const window = bookingWindow(NOW, LIMITS_180, WARSAW);
+    expect(window.lastDate).toBe('2027-06-10');
+    const weeks = windowWeeks(window);
+    expect(weeks).toHaveLength(27);
+    expect(weeks.at(-1)).toBe('2027-06-07');
+    const short = context({ limits: LIMITS_180, staff: long.staff });
+    expect(dayState(short, '2027-06-10', NOW, {}).status).toBe('available');
+    expect(dayState(short, '2027-06-11', NOW, {}).status).toBe('beyond');
+  });
+});

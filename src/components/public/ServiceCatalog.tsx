@@ -5,6 +5,7 @@ import {
   categoryAnchorId,
   categoryPerformer,
   groupServicesByCategory,
+  hasFromPriceService,
   hasServiceWithoutPrice,
   isRequestOnly,
   PRICE_IN_SALON_NOTE,
@@ -23,6 +24,8 @@ interface ServiceCatalogProps {
   services: Model.Service[];
   /** Czy salon podał telefon — od tego zależy etykieta usług bez rezerwacji online. */
   hasPhone: boolean;
+  /** Objaśnienie cen „od" z tekstów salonu; pokazywane, gdy któraś usługa ma cenę „od". */
+  priceFromNote?: string | null;
 }
 
 /** Twarda spacja przed „·": separator nigdy nie zostaje sam na końcu linii. */
@@ -33,7 +36,13 @@ const SEPARATOR = ' · ';
  * (kolejność `order`), z przyklejonym paskiem kategorii. Cały wiersz usługi
  * jest celem dotyku i prowadzi do flow.
  */
-export function ServiceCatalog({ staff, categories, services, hasPhone }: ServiceCatalogProps) {
+export function ServiceCatalog({
+  staff,
+  categories,
+  services,
+  hasPhone,
+  priceFromNote = null,
+}: ServiceCatalogProps) {
   const groups = groupServicesByCategory(categories, services);
 
   if (groups.length === 0) {
@@ -50,6 +59,11 @@ export function ServiceCatalog({ staff, categories, services, hasPhone }: Servic
     <>
       {hasServiceWithoutPrice(services) && (
         <p className="mt-1 type-support text-muted">{PRICE_IN_SALON_NOTE}</p>
+      )}
+      {priceFromNote && hasFromPriceService(services) && (
+        <p className="mt-1 type-support text-muted" data-testid="price-from-note">
+          {priceFromNote}
+        </p>
       )}
 
       {/* Pasek musi być bezpośrednim dzieckiem sekcji usług — inaczej się nie przyklei. */}

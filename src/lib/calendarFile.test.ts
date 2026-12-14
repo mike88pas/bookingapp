@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildIcs, icsFold, icsText, icsUtc, visitCalendarEvent } from './calendarFile';
 import { contactWay, mapsUrl } from './contact';
 import { requestBadge } from './services';
-import { salonTexts } from './salonTexts';
+import { goodToKnow, salonTexts } from './salonTexts';
 
 const booking = {
   bookingId: 'b-1',
@@ -133,6 +133,24 @@ describe('plik kalendarza (.ics)', () => {
   });
 });
 
+describe('plik kalendarza — notatka „Przed wizytą"', () => {
+  it('notatka usługi stoi w opisie przed linkiem; bez notatki opis jak dotąd', () => {
+    const note = 'Przyjdź bez makijażu i w prostym ubraniu.';
+    const withNote = visitCalendarEvent({ ...input, booking: { ...booking, preVisitNote: note } });
+    expect(withNote.description).toBe(
+      `Przed wizytą: ${note}\n\nZmiana albo odwołanie wizyty: ${input.visitUrl}`
+    );
+    expect(unfolded(buildIcs(withNote)).find((line) => line.startsWith('DESCRIPTION:'))).toBe(
+      `DESCRIPTION:Przed wizytą: ${note}\\n\\nZmiana albo odwołanie wizyty: ${input.visitUrl}`
+    );
+    for (const preVisitNote of [null, undefined, '  ']) {
+      expect(
+        visitCalendarEvent({ ...input, booking: { ...booking, preVisitNote } }).description
+      ).toBe(`Zmiana albo odwołanie wizyty: ${input.visitUrl}`);
+    }
+  });
+});
+
 describe('kontakt salonu w tekstach', () => {
   it('sposób kontaktu: telefon, wiadomość albo żaden', () => {
     expect(contactWay({ phone: '500 000 000', instagram: '@salon' } as never)).toBe('phone');
@@ -158,12 +176,47 @@ describe('kontakt salonu w tekstach', () => {
 
   it('teksty salonu z konfiguracji; domyślne bez rodzaju gramatycznego i bez przykładu', () => {
     expect(salonTexts({ id: 'atelier-nouve' })).toEqual({
-      noteExample: 'Np. przyniosę zdjęcie fryzury.',
+      noteExample: 'Np. chcę dodatkowo Olaplex, K18, masaż głowy albo saunę ozonową.',
       cancelThanks: 'Dziękujemy, że dałaś znać.',
+      paymentNote: 'Płatność w salonie: gotówką albo BLIK-iem. Bez przedpłat.',
+      lateNote: 'Jeśli spóźnisz się więcej niż 10 minut, wizyta może się nie odbyć.',
+      arrivalNote: 'Najwygodniej zaparkować na parkingu przy ul. Legionów.',
+      priceFromNote:
+        'Cena „od” zależy od długości i gęstości włosów, a\u00A0u\u00A0stylistki — od zakresu usługi. Ostateczną kwotę podamy w\u00A0salonie.',
     });
-    expect(salonTexts({ id: 'milosz-mma' })).toEqual({
-      noteExample: null,
-      cancelThanks: 'Dziękujemy za informację.',
-    });
+    // Inne salony (także nieznane) dostają wartości domyślne — nic z tekstów Nouvé.
+    for (const id of ['milosz-mma', 'nowy-salon']) {
+      expect(salonTexts({ id })).toEqual({
+        noteExample: null,
+        cancelThanks: 'Dziękujemy za informację.',
+        paymentNote: null,
+        lateNote: null,
+        arrivalNote: null,
+        priceFromNote: null,
+      });
+    }
+  });
+
+  it('teksty salonu nie odsyłają do telefonu (salon go nie podał)', () => {
+    for (const text of Object.values(salonTexts({ id: 'atelier-nouve' }))) {
+      expect(text).not.toMatch(/zadzwoń|telefon/i);
+    }
+  });
+
+  it('„Dobrze wiedzieć": płatność, spóźnienie, dojazd; przy usłudze bezpłatnej bez płatności', () => {
+    const nouve = salonTexts({ id: 'atelier-nouve' });
+    expect(goodToKnow(nouve, { priceGr: 10000 })).toEqual([
+      'Płatność w salonie: gotówką albo BLIK-iem. Bez przedpłat.',
+      'Jeśli spóźnisz się więcej niż 10 minut, wizyta może się nie odbyć.',
+      'Najwygodniej zaparkować na parkingu przy ul. Legionów.',
+    ]);
+    // Cena nieznana: płatność nadal w salonie.
+    expect(goodToKnow(nouve, { priceGr: null })).toHaveLength(3);
+    expect(goodToKnow(nouve, { priceGr: 0 })).toEqual([
+      'Jeśli spóźnisz się więcej niż 10 minut, wizyta może się nie odbyć.',
+      'Najwygodniej zaparkować na parkingu przy ul. Legionów.',
+    ]);
+    // Salon bez tekstów: bloku nie ma.
+    expect(goodToKnow(salonTexts({ id: 'milosz-mma' }), { priceGr: 10000 })).toEqual([]);
   });
 });

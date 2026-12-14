@@ -2,6 +2,7 @@ import { MapPin } from 'lucide-react';
 import { useTenant } from '@/hooks/useTenant';
 import { useRouteScreen } from '@/hooks/useRouteScreen';
 import { contactChannels } from '@/lib/contact';
+import { salonTexts } from '@/lib/salonTexts';
 import { StaffList } from '@/components/public/StaffList';
 import { StaffHours } from '@/components/public/StaffHours';
 import { ServiceCatalog } from '@/components/public/ServiceCatalog';
@@ -51,6 +52,7 @@ export function DefaultTenantPage() {
             categories={categories}
             services={services}
             hasPhone={Boolean(tenant.contact?.phone?.trim())}
+            priceFromNote={salonTexts(tenant).priceFromNote}
           />
         </section>
 

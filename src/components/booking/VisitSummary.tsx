@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Model } from '@bookingapp/shared-types';
-import { PRICE_FROM_NOTE, isFromPrice, variantPriceLabel } from '@/lib/services';
+import { PRICE_FROM_NOTE, isFreePrice, isFromPrice, variantPriceLabel } from '@/lib/services';
 import { formatDateFull, formatTimeRange } from '@/lib/slotLabels';
 
 /** Twarda spacja przed „·": separator nie zostaje sam na końcu linii. */
@@ -19,6 +19,12 @@ interface VisitSummaryProps {
   price: Pick<Model.ServiceVariant, 'priceGr' | 'priceType'>;
   /** `Tenant.paymentMode === 'none'`. */
   payInSalon: boolean;
+  /**
+   * Zdanie salonu o płatności (np. czym można zapłacić). Zastępuje krótkie
+   * „płatność w salonie" przy cenie i stoi w osobnej linii. Pomijane przy
+   * usłudze bezpłatnej.
+   */
+  paymentNote?: string | null;
   /** Działanie po prawej stronie godzin, np. „Zmień termin". */
   action?: ReactNode;
   /**
@@ -45,17 +51,20 @@ export function VisitSummary({
   staffName,
   price,
   payInSalon,
+  paymentNote = null,
   action,
   large = false,
   muted = false,
 }: VisitSummaryProps) {
   const tone = muted ? 'text-muted' : 'text-ink';
   const priced = price.priceGr !== null && price.priceGr !== undefined;
+  // Przy usłudze bezpłatnej o płatności nie piszemy wcale.
+  const payable = payInSalon && !isFreePrice(price);
   const details = [
     staffName,
     variantPriceLabel(price),
     // Przy cenie ustalanej w salonie drugi raz „w salonie" niczego nie dodaje.
-    payInSalon && priced ? 'płatność w salonie' : null,
+    payable && priced && !paymentNote ? 'płatność w salonie' : null,
   ].filter((part): part is string => part !== null);
 
   return (
@@ -76,6 +85,11 @@ export function VisitSummary({
       </p>
       <p className="type-body type-numeric text-muted">{details.join(SEPARATOR)}</p>
       {isFromPrice(price) && <p className="mt-1 type-support text-muted">{PRICE_FROM_NOTE}</p>}
+      {payable && paymentNote && (
+        <p className="mt-1 type-support text-muted" data-testid="payment-note">
+          {paymentNote}
+        </p>
+      )}
     </div>
   );
 }

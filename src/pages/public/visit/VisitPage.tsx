@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { CalendarCheck, Check, MapPin } from 'lucide-react';
 import type { Model } from '@bookingapp/shared-types';
-import { changeDeadlineLine, formatInstantInZone, withRetries } from '@/lib/bookingForm';
+import { withRetries } from '@/lib/bookingForm';
 import {
   CALENDAR_FILE_NAME,
   CALENDAR_MIME,
@@ -10,13 +10,12 @@ import {
   visitCalendarEvent,
 } from '@/lib/calendarFile';
 import { contactChannels, contactWay, mapsUrl } from '@/lib/contact';
-import { salonTexts } from '@/lib/salonTexts';
+import { goodToKnow, salonTexts } from '@/lib/salonTexts';
 import { cancelBooking } from '@/lib/manageApi';
 import {
   MANAGE_MESSAGES,
   RESCHEDULED_FLASH,
   actionFailureNotice,
-  blockedNote,
   bookedToManaged,
   cancelQuestion,
   interpretManageFailure,
@@ -24,6 +23,8 @@ import {
   isManageRetryable,
   linkNote,
   readBookedState,
+  visitBlockedNote,
+  visitChangeLine,
   visitPhase,
   visitTexts,
 } from '@/lib/visit';
@@ -260,12 +261,19 @@ export function VisitPage() {
   const bookedService = services.find((item) => item.id === booking.serviceId);
   const variantLabel =
     bookedService && bookedService.variants.length <= 1 ? null : booking.variantLabel;
-  const deadline = formatInstantInZone(booking.freeCancelUntilMs, tenant.timezone);
   const blocked = active
-    ? blockedNote(booking.cancelBlockedReason ?? booking.rescheduleBlockedReason, deadline, way)
+    ? visitBlockedNote(
+        booking,
+        booking.cancelBlockedReason ?? booking.rescheduleBlockedReason,
+        tenant.timezone,
+        way
+      )
     : phase === 'in_progress'
-      ? blockedNote('visit_started', deadline, way)
+      ? visitBlockedNote(booking, 'visit_started', tenant.timezone, way)
       : null;
+  const salon = salonTexts(tenant);
+  // Płatność, spóźnienie, dojazd — tylko przy wizycie przyszłej i nieodwołanej.
+  const notes = active ? goodToKnow(salon, booking) : [];
 
   return (
     <VisitShell tenant={tenant}>
@@ -298,7 +306,7 @@ export function VisitPage() {
 
       {phase === 'cancelled' && booking.cancelledBy !== 'staff' && (
         <p className="mt-2 type-body text-muted" data-testid="cancel-thanks">
-          {salonTexts(tenant).cancelThanks}
+          {salon.cancelThanks}
         </p>
       )}
 
@@ -311,7 +319,13 @@ export function VisitPage() {
           variantLabel={variantLabel}
           staffName={booking.staffName}
           price={booking}
-          payInSalon={tenant.paymentMode === 'none'}
+          // Zdanie salonu o płatności stoi niżej, w „Dobrze wiedzieć" — bez powtórki.
+          // Przy wizycie odwołanej albo minionej o płatności nie przypominamy.
+          payInSalon={
+            tenant.paymentMode === 'none' &&
+            !isClosedPhase(phase) &&
+            !(active && salon.paymentNote)
+          }
           large
           muted={isClosedPhase(phase)}
         />
@@ -333,7 +347,7 @@ export function VisitPage() {
         )}
         {active && booking.canCancel && (
           <p className="mt-2 type-support type-numeric text-muted" data-testid="free-cancel">
-            {changeDeadlineLine(deadline, way)}
+            {visitChangeLine(booking, tenant.timezone, way)}
           </p>
         )}
       </section>
@@ -373,6 +387,25 @@ export function VisitPage() {
           <p className="mt-3 rounded-card bg-soft p-card type-support text-ink">
             {linkNote(booking.canCancel || booking.canReschedule)}
           </p>
+        </section>
+      )}
+
+      {notes.length > 0 && (
+        <section
+          aria-labelledby="dobrze-wiedziec"
+          className="mt-6 rounded-card bg-soft p-card"
+          data-testid="good-to-know"
+        >
+          <h2 id="dobrze-wiedziec" className="type-eyebrow text-muted">
+            Dobrze wiedzieć
+          </h2>
+          <ul className="mt-1 space-y-1.5">
+            {notes.map((note) => (
+              <li key={note} className="type-body text-ink">
+                {note}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

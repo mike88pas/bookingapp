@@ -16,6 +16,9 @@ import {
   readManageDetails,
   visitPhase,
   visitTexts,
+  changeOpenUntilStart,
+  visitBlockedNote,
+  visitChangeLine,
 } from './visit';
 import { parseVisitToken, visitHash, visitPath, visitUrl } from './visitLink';
 
@@ -311,5 +314,58 @@ describe('uwagi do tekstów (Stylistka QA)', () => {
       'Zapisz ten link — to Twoje potwierdzenie i jedyny sposób, żeby wrócić do szczegółów wizyty. SMS\u2011a z potwierdzeniem na razie nie wysyłamy.'
     );
     expect(linkNote(false)).not.toContain('zmienisz');
+  });
+});
+
+describe('odwołanie do początku wizyty (freeCancelMin: 0)', () => {
+  // Środa 23 grudnia 2026, 10:00 w Warszawie = 09:00 UTC.
+  const start = Date.UTC(2026, 11, 23, 9, 0);
+  const visit = { date: '2026-12-23', startMin: 600 };
+  const untilStart = { ...visit, freeCancelUntilMs: start };
+  const dayBefore = { ...visit, freeCancelUntilMs: start - 24 * 60 * 60_000 };
+
+  it('rozpoznaje termin zmiany równy początkowi wizyty w strefie salonu', () => {
+    expect(changeOpenUntilStart(untilStart, 'Europe/Warsaw')).toBe(true);
+    expect(changeOpenUntilStart(dayBefore, 'Europe/Warsaw')).toBe(false);
+    expect(changeOpenUntilStart({ ...visit, freeCancelUntilMs: start - 60_000 }, 'Europe/Warsaw')).toBe(
+      false
+    );
+    // Zepsuta strefa: zachowanie jak dotąd (termin jako data).
+    expect(changeOpenUntilStart(untilStart, 'Nie/Istnieje')).toBe(false);
+  });
+
+  it('zdanie pod szczegółami: bez godziny wizyty podanej jako termin odwołania', () => {
+    const line = visitChangeLine(untilStart, 'Europe/Warsaw', 'none');
+    expect(line).toBe('Wizytę możesz odwołać albo przełożyć do chwili jej rozpoczęcia.');
+    expect(line).not.toContain('10:00');
+    expect(line).not.toContain('23 grudnia');
+  });
+
+  it('wartość większa od zera: dotychczasowe zdanie z terminem', () => {
+    expect(visitChangeLine(dayBefore, 'Europe/Warsaw', 'phone')).toBe(
+      'Termin zmienisz albo odwołasz online do: wt. 22 grudnia, 10:00. Później zadzwoń.'
+    );
+  });
+
+  it('stan tuż po rezerwacji: zmiana otwarta do samego początku', () => {
+    const booked = { ...response, date: visit.date, startMin: 600, endMin: 990, freeCancelUntilMs: start };
+    expect(bookedToManaged(booked, start - 60_000).canCancel).toBe(true);
+    expect(bookedToManaged(booked, start - 60_000).canReschedule).toBe(true);
+    expect(bookedToManaged(booked, start).canCancel).toBe(false);
+  });
+
+  it('notatka o blokadzie: przy zerze „minął termin" znaczy „wizyta się zaczęła"', () => {
+    expect(
+      visitBlockedNote(untilStart, 'free_cancel_deadline_passed', 'Europe/Warsaw', 'none')
+    ).toBe('Wizyta już się zaczęła — online nie da się jej zmienić.');
+    expect(visitBlockedNote(untilStart, 'visit_started', 'Europe/Warsaw', 'none')).toBe(
+      'Wizyta już się zaczęła — online nie da się jej zmienić.'
+    );
+    expect(visitBlockedNote(untilStart, null, 'Europe/Warsaw', 'none')).toBeNull();
+    expect(
+      visitBlockedNote(dayBefore, 'free_cancel_deadline_passed', 'Europe/Warsaw', 'message')
+    ).toBe(
+      'Online można było zmienić albo odwołać wizytę do: wt. 22 grudnia, 10:00. Jeśli coś Ci wypadło, daj nam znać — napisz do nas.'
+    );
   });
 });

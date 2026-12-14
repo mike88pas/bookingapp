@@ -6,8 +6,10 @@ import {
   formatAmount,
   formatDuration,
   groupServicesByCategory,
+  hasFromPriceService,
   hasServiceWithoutPrice,
   isBookableOnline,
+  isFreePrice,
   isFromPrice,
   serviceDurationLabel,
   servicePriceLabel,
@@ -273,5 +275,57 @@ describe('odesłanie do konsultacji', () => {
   it('puste pole (null) oznacza brak wskazania i wraca do heurystyki', () => {
     const empty = { ...korekta, consultationServiceId: null } as unknown as Model.Service;
     expect(consultationFor(empty, [empty, konsKolor])?.id).toBe('kons-kolor');
+  });
+});
+
+describe('cennik salonu: ceny stałe, „od" i usługi bezpłatne', () => {
+  const free = service({ id: 'konsultacja', variants: [variant('d', [10], 0)] });
+  const fixed = service({ id: 'strzyzenie', variants: [variant('d', [45], 10000)] });
+  const from = service({ id: 'koloryzacja', variants: [variant('d', [90], 18000, 'from')] });
+
+  it('kwota zero to „Bezpłatnie" — nigdy „0 zł" ani cena ustalana w salonie', () => {
+    expect(variantPriceLabel(variant('v', [10], 0, 'fixed'))).toBe('Bezpłatnie');
+    expect(variantPriceLabel(variant('v', [10], 0, 'from'))).toBe('Bezpłatnie');
+    expect(servicePriceLabel(free)).toBe('Bezpłatnie');
+    expect(isFreePrice({ priceGr: 0 })).toBe(true);
+    expect(isFreePrice({ priceGr: null })).toBe(false);
+    expect(isFreePrice({ priceGr: 100 })).toBe(false);
+  });
+
+  it('usługa bezpłatna nie jest ceną „od" ani usługą bez ceny', () => {
+    expect(isFromPrice(variant('v', [10], 0, 'from'))).toBe(false);
+    expect(hasServiceWithoutPrice([free, fixed, from])).toBe(false);
+  });
+
+  it('ceny z cennika: stała i „od", kwoty z groszy', () => {
+    expect(servicePriceLabel(fixed)).toBe('100 zł');
+    expect(servicePriceLabel(from)).toBe('od 180 zł');
+    expect(
+      servicePriceLabel(service({ variants: [variant('d', [210], 100000, 'from')] }))
+    ).toBe('od 1000 zł');
+  });
+
+  it('objaśnienie cen „od" tylko wtedy, gdy jakaś usługa online ma cenę „od"', () => {
+    expect(hasFromPriceService([free, fixed])).toBe(false);
+    expect(hasFromPriceService([free, fixed, from])).toBe(true);
+    expect(hasFromPriceService([{ ...from, active: false }])).toBe(false);
+    expect(hasFromPriceService([{ ...from, bookingMode: 'request' }])).toBe(false);
+    expect(hasFromPriceService([service({ id: 'bez-ceny' })])).toBe(false);
+    // Różne kwoty wariantów też dają „od" w katalogu.
+    expect(
+      hasFromPriceService([
+        service({ variants: [variant('a', [45], 15000), variant('b', [60], 12000)] }),
+      ])
+    ).toBe(true);
+  });
+
+  it('czasy z cennika: 10 min, 1 godz. 20 min, 6 godz. 30 min', () => {
+    expect(formatDuration(10)).toBe('10 min');
+    expect(formatDuration(80)).toBe('1 godz. 20 min');
+    expect(formatDuration(390)).toBe('6 godz. 30 min');
+    expect(formatDuration(210)).toBe('3 godz. 30 min');
+    expect(serviceDurationLabel(service({ variants: [variant('d', [390], 80000)] }))).toBe(
+      '6 godz. 30 min'
+    );
   });
 });

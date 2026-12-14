@@ -586,6 +586,36 @@ export function lastMinuteLine(freeCancelMin: number, way: ContactWay): string {
   return `To wizyta na najbliższe ${hoursPhrase(freeCancelMin)} — online nie da się jej już zmienić ani odwołać. W razie czego ${LATER[way]}.`;
 }
 
+/**
+ * Salon z `freeCancelMin: 0`: klientka odwoła i przełoży wizytę online do
+ * samego jej początku — nie ma osobnego terminu do podania.
+ */
+export const CHANGE_UNTIL_START =
+  'Wizytę możesz odwołać albo przełożyć do chwili jej rozpoczęcia.';
+
+/**
+ * Zdanie o samodzielnej zmianie wizyty pod podsumowaniem przed wysłaniem:
+ * - `freeCancelMin: 0` — do chwili rozpoczęcia (`CHANGE_UNTIL_START`), bez daty;
+ * - wartość dodatnia — termin jako data i godzina w strefie salonu, a gdy już
+ *   minął (wizyta „na ostatnią chwilę") — `lastMinuteLine`;
+ * - brak albo zepsuta wartość — `null` (niczego nie obiecujemy).
+ */
+export function selfChangeLine(input: {
+  date: Model.DateString;
+  startMin: number;
+  timezone: string;
+  freeCancelMin: unknown;
+  now: number;
+  way: ContactWay;
+}): string | null {
+  if (input.freeCancelMin === 0) return CHANGE_UNTIL_START;
+  const until = freeCancelUntilMs(input.date, input.startMin, input.timezone, input.freeCancelMin);
+  if (until === null) return null;
+  return until > input.now
+    ? changeDeadlineLine(formatInstantInZone(until, input.timezone), input.way)
+    : lastMinuteLine(input.freeCancelMin as number, input.way);
+}
+
 /** Podpowiedź pod polem „Wiadomość dla salonu"; `example` to zdanie z konfiguracji salonu. */
 export function noteHint(way: ContactWay, example: string | null): string {
   const health =
@@ -602,7 +632,8 @@ const MS_PER_MINUTE = 60_000;
 /**
  * Chwila, do której klientka sama odwoła wizytę: początek wizyty minus
  * `freeCancelMin` (tak samo liczy serwer: `freeCancelUntilMs`). `null`, gdy
- * salon nie ma ustawionego terminu odwołania albo dane są zepsute.
+ * salon nie ma osobnego terminu odwołania (zero = do początku wizyty, patrz
+ * `selfChangeLine`) albo dane są zepsute.
  */
 export function freeCancelUntilMs(
   date: Model.DateString,

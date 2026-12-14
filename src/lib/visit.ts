@@ -1,8 +1,15 @@
 // Ekran wizyty (po rezerwacji i zarządzanie z linku): stan do pokazania,
 // komunikaty i odczyt błędów funkcji `getBooking` / `cancelBooking` /
 // `rescheduleBooking`. Czyste funkcje; „teraz" jest parametrem.
+import { zonedToInstant } from '@bookingapp/booking-core';
 import { Model } from '@bookingapp/shared-types';
-import { isFunctionMissing, type SlotNotice } from './bookingForm';
+import {
+  CHANGE_UNTIL_START,
+  changeDeadlineLine,
+  formatInstantInZone,
+  isFunctionMissing,
+  type SlotNotice,
+} from './bookingForm';
 import type { ContactWay } from './contact';
 import { formatDateOn, formatSlotTime } from './slotLabels';
 
@@ -227,6 +234,56 @@ export function linkNote(canChange: boolean): string {
 export const RESCHEDULED_FLASH = 'Gotowe, termin zmieniony.';
 
 export const RESCHEDULE_LOSES_CANCEL = 'Po przeniesieniu na ten termin nie odwołasz już wizyty online.';
+
+/**
+ * Czy klientka może zmieniać wizytę aż do jej początku (salon z
+ * `freeCancelMin: 0`): termin samodzielnej zmiany z serwera nie jest
+ * wcześniejszy niż początek wizyty w strefie salonu. Wtedy nie podajemy
+ * terminu jako daty i godziny — byłaby to po prostu godzina wizyty.
+ */
+export function changeOpenUntilStart(
+  booking: Pick<Model.ManagedBooking, 'date' | 'startMin' | 'freeCancelUntilMs'>,
+  timezone: string
+): boolean {
+  try {
+    return booking.freeCancelUntilMs >= zonedToInstant(booking.date, booking.startMin, timezone);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Zdanie o samodzielnej zmianie pod szczegółami umówionej wizyty: „do chwili
+ * jej rozpoczęcia" albo termin jako data i godzina w strefie salonu.
+ */
+export function visitChangeLine(
+  booking: Pick<Model.ManagedBooking, 'date' | 'startMin' | 'freeCancelUntilMs'>,
+  timezone: string,
+  way: ContactWay
+): string {
+  return changeOpenUntilStart(booking, timezone)
+    ? CHANGE_UNTIL_START
+    : changeDeadlineLine(formatInstantInZone(booking.freeCancelUntilMs, timezone), way);
+}
+
+/**
+ * Notatka, gdy klientka nie może już sama odwołać ani zmienić wizyty —
+ * z powodem z serwera. Gdy termin zmiany to początek wizyty
+ * (`changeOpenUntilStart`), „minął termin" znaczy po prostu „wizyta się zaczęła".
+ */
+export function visitBlockedNote(
+  booking: Pick<Model.ManagedBooking, 'date' | 'startMin' | 'freeCancelUntilMs'>,
+  reason: Model.ManageBlockedReason | null,
+  timezone: string,
+  way: ContactWay
+): string | null {
+  const untilStart = changeOpenUntilStart(booking, timezone);
+  return blockedNote(
+    untilStart && reason === 'free_cancel_deadline_passed' ? 'visit_started' : reason,
+    untilStart ? '' : formatInstantInZone(booking.freeCancelUntilMs, timezone),
+    way
+  );
+}
 
 /**
  * Notatka, gdy klientka nie może już sama odwołać ani zmienić wizyty.

@@ -23,6 +23,7 @@ import {
   loadDraft,
   newIdempotencyKey,
   noteHint,
+  selfChangeLine,
   polishPhoneE164,
   readErrorDetails,
   saveDraft,
@@ -709,5 +710,48 @@ describe('limit rezerwacji online salonu', () => {
       kind: 'message',
       message: 'Spróbuj ponownie za kilka minut.',
     });
+  });
+});
+
+describe('zdanie o samodzielnej zmianie wizyty przed wysłaniem', () => {
+  // Wtorek 15 grudnia 2026, 10:30 w Warszawie = 09:30 UTC.
+  const visit = { date: '2026-12-15', startMin: 630, timezone: 'Europe/Warsaw', way: 'none' as const };
+  const weekBefore = Date.UTC(2026, 11, 8, 9, 30);
+
+  it('freeCancelMin 0: do chwili rozpoczęcia, bez daty i godziny wizyty', () => {
+    const line = selfChangeLine({ ...visit, freeCancelMin: 0, now: weekBefore });
+    expect(line).toBe('Wizytę możesz odwołać albo przełożyć do chwili jej rozpoczęcia.');
+    expect(line).not.toMatch(/\d/);
+    // Także kwadrans przed wizytą — nadal można.
+    expect(
+      selfChangeLine({ ...visit, freeCancelMin: 0, now: Date.UTC(2026, 11, 15, 9, 15) })
+    ).toBe(line);
+    // Kanał kontaktu niczego nie zmienia: nie odsyłamy do telefonu.
+    expect(selfChangeLine({ ...visit, way: 'phone', freeCancelMin: 0, now: weekBefore })).toBe(line);
+  });
+
+  it('wartość dodatnia: termin jako data i godzina w strefie salonu (inne salony)', () => {
+    expect(selfChangeLine({ ...visit, way: 'phone', freeCancelMin: 24 * 60, now: weekBefore })).toBe(
+      'Termin zmienisz albo odwołasz online do: pon. 14 grudnia, 10:30. Później zadzwoń.'
+    );
+  });
+
+  it('wartość dodatnia i termin już minął: wizyta „na ostatnią chwilę"', () => {
+    expect(
+      selfChangeLine({
+        ...visit,
+        way: 'message',
+        freeCancelMin: 24 * 60,
+        now: Date.UTC(2026, 11, 14, 12, 0),
+      })
+    ).toBe(
+      'To wizyta na najbliższe 24 godziny — online nie da się jej już zmienić ani odwołać. W razie czego napisz do nas.'
+    );
+  });
+
+  it('brak albo zepsute ustawienie: żadnej obietnicy', () => {
+    for (const freeCancelMin of [undefined, null, -60, Number.NaN, '0']) {
+      expect(selfChangeLine({ ...visit, freeCancelMin, now: weekBefore })).toBeNull();
+    }
   });
 });

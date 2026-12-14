@@ -44,20 +44,33 @@ export function formatAmount(amountGr: number): string {
 
 export const PRICE_IN_SALON = 'cena ustalana w salonie';
 
-/** Cena wariantu: brak kwoty → „cena ustalana w salonie", `from` → „od …". */
-export function variantPriceLabel(
-  variant: Pick<Model.ServiceVariant, 'priceGr' | 'priceType'>
-): string {
+/** Usługa bezpłatna (`priceGr: 0`) — nigdy „0 zł" ani „od 0 zł". */
+export const PRICE_FREE = 'Bezpłatnie';
+
+type Priced = Pick<Model.ServiceVariant, 'priceGr' | 'priceType'>;
+
+/** Czy wariant jest bezpłatny: kwota podana i równa zero (brak kwoty to NIE zero). */
+export function isFreePrice(variant: Pick<Model.ServiceVariant, 'priceGr'>): boolean {
+  return variant.priceGr === 0;
+}
+
+/**
+ * Cena wariantu: brak kwoty → „cena ustalana w salonie", zero → „Bezpłatnie",
+ * `from` → „od …".
+ */
+export function variantPriceLabel(variant: Priced): string {
   if (variant.priceGr === null || variant.priceGr === undefined) {
     return PRICE_IN_SALON;
   }
+  if (isFreePrice(variant)) return PRICE_FREE;
   const amount = formatAmount(variant.priceGr);
   return variant.priceType === 'from' ? `od ${amount}` : amount;
 }
 
 /**
  * Cena usługi w wierszu katalogu: kwota stała „180 zł"; typ `from` albo różne
- * kwoty wariantów „od 180 zł". `null`, gdy żaden wariant nie ma kwoty — wtedy
+ * kwoty wariantów „od 180 zł"; „Bezpłatnie", gdy wszystkie warianty są
+ * bezpłatne. `null`, gdy żaden wariant nie ma kwoty — wtedy
  * w wierszu nie ma nic o cenie, a katalog pokazuje jedno wspólne zdanie
  * (`PRICE_IN_SALON_NOTE`). W kroku wariantu cena jest zawsze: `variantPriceLabel`.
  */
@@ -83,7 +96,11 @@ export function servicePriceLabel(service: Model.Service): string | null {
 export const PRICE_IN_SALON_NOTE =
   'Przy usługach bez podanej ceny kwotę ustalamy w salonie.';
 
-/** Dopisek przy cenie „od" w kroku wariantu i w podsumowaniu. */
+/**
+ * Dopisek przy cenie „od" w kroku wariantu i w podsumowaniu wizyty. Ogólny —
+ * objaśnienie, od czego cena zależy, jest tekstem salonu (`priceFromNote`
+ * w `lib/salonTexts`) i stoi w katalogu.
+ */
 export const PRICE_FROM_NOTE =
   'Dokładną cenę podamy w salonie, zanim zaczniemy.';
 
@@ -94,11 +111,27 @@ export function hasServiceWithoutPrice(services: Model.Service[]): boolean {
   );
 }
 
-/** Czy wariant ma cenę „od" z podaną kwotą (wtedy pokazujemy `PRICE_FROM_NOTE`). */
-export function isFromPrice(
-  variant: Pick<Model.ServiceVariant, 'priceGr' | 'priceType'>
-): boolean {
-  return variant.priceType === 'from' && variant.priceGr !== null && variant.priceGr !== undefined;
+/**
+ * Czy wariant ma cenę „od" z podaną kwotą większą od zera (wtedy pokazujemy
+ * `PRICE_FROM_NOTE`). Usługa bezpłatna nie jest ceną „od".
+ */
+export function isFromPrice(variant: Priced): boolean {
+  return (
+    variant.priceType === 'from' &&
+    variant.priceGr !== null &&
+    variant.priceGr !== undefined &&
+    variant.priceGr > 0
+  );
+}
+
+/**
+ * Czy wśród usług rezerwowanych online jest taka, której cena w katalogu
+ * zaczyna się od „od" — wtedy katalog pokazuje objaśnienie salonu.
+ */
+export function hasFromPriceService(services: Model.Service[]): boolean {
+  return services.some(
+    (s) => s.active && isBookableOnline(s) && (servicePriceLabel(s)?.startsWith('od ') ?? false)
+  );
 }
 
 /** Usługę „na zapytanie" klientka tylko ogląda; termin ustala salon. */

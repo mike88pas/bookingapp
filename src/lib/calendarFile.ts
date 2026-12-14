@@ -86,10 +86,13 @@ const MS_PER_MINUTE = 60_000;
 
 /**
  * Wydarzenie dla wizyty: nazwa usługi i salonu, adres salonu, czas liczony
- * w strefie SALONU (`zonedToInstant`) i zapisany w UTC, link do wizyty w opisie.
+ * w strefie SALONU (`zonedToInstant`) i zapisany w UTC; w opisie notatka
+ * „Przed wizytą" (jeśli usługa ją ma) i link do wizyty. Terminu odwołania
+ * w pliku nie ma — zależy od ustawień salonu, a plik się nie odświeża.
  */
 export function visitCalendarEvent(input: {
-  booking: Pick<Model.ManagedBooking, 'bookingId' | 'serviceName' | 'date' | 'startMin' | 'endMin'>;
+  booking: Pick<Model.ManagedBooking, 'bookingId' | 'serviceName' | 'date' | 'startMin' | 'endMin'> &
+    Partial<Pick<Model.ManagedBooking, 'preVisitNote'>>;
   salonName: string;
   address: string | null;
   timezone: string;
@@ -101,11 +104,13 @@ export function visitCalendarEvent(input: {
 }): CalendarEvent {
   const { booking } = input;
   const startMs = zonedToInstant(booking.date, booking.startMin, input.timezone);
+  const preVisitNote = booking.preVisitNote?.trim();
   return {
     uid: `${booking.bookingId}@${input.host}`,
     title: `${booking.serviceName} — ${input.salonName}`,
     location: input.address ? `${input.salonName}, ${input.address}` : null,
-    description: `Zmiana albo odwołanie wizyty: ${input.visitUrl}`,
+    // Notatka „Przed wizytą" (np. „przyjdź bez makijażu") idzie przed linkiem.
+    description: `${preVisitNote ? `Przed wizytą: ${preVisitNote}\n\n` : ''}Zmiana albo odwołanie wizyty: ${input.visitUrl}`,
     startMs,
     // Rzeczywiste minuty wizyty — także przez zmianę czasu.
     endMs: startMs + (booking.endMin - booking.startMin) * MS_PER_MINUTE,

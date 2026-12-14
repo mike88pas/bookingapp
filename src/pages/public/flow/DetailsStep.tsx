@@ -5,21 +5,18 @@ import {
   NOTE_COUNTER_FROM,
   NOTE_MAX,
   bookingSignature,
-  changeDeadlineLine,
   browserSessionStore,
   buildBookingRequest,
   clearBookingSession,
   dropIdempotencyKey,
   firstErrorField,
-  formatInstantInZone,
   formatPhoneField,
-  freeCancelUntilMs,
   idempotencyKeyFor,
   interpretFailure,
-  lastMinuteLine,
   loadDraft,
   newIdempotencyKey,
   noteHint,
+  selfChangeLine,
   saveDraft,
   validateField,
   validateForm,
@@ -151,12 +148,15 @@ export function DetailsStep({
     startMin,
   };
 
-  const cancelUntil = freeCancelUntilMs(
+  const texts = salonTexts(tenant);
+  const changeLine = selfChangeLine({
     date,
     startMin,
-    tenant.timezone,
-    tenant.bookingLimits.freeCancelMin
-  );
+    timezone: tenant.timezone,
+    freeCancelMin: tenant.bookingLimits.freeCancelMin,
+    now: calendar.now,
+    way,
+  });
 
   const setField = <K extends FormField>(field: K, value: FormValues[K]) => {
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -255,6 +255,7 @@ export function DetailsStep({
           staffName={staff.kind === 'any' ? 'dowolna osoba' : staff.person.displayName}
           price={variant}
           payInSalon={tenant.paymentMode === 'none'}
+          paymentNote={texts.paymentNote}
           action={
             <a
               href={termHref}
@@ -266,11 +267,9 @@ export function DetailsStep({
           }
         />
       </section>
-      {cancelUntil !== null && (
+      {changeLine !== null && (
         <p className="mt-2 px-card type-support type-numeric text-muted" data-testid="free-cancel">
-          {cancelUntil > calendar.now
-            ? changeDeadlineLine(formatInstantInZone(cancelUntil, tenant.timezone), way)
-            : lastMinuteLine(tenant.bookingLimits.freeCancelMin, way)}
+          {changeLine}
         </p>
       )}
 
@@ -349,7 +348,7 @@ export function DetailsStep({
             onChange={(event) => setField('note', event.target.value)}
             onBlur={() => validateOnBlur('note')}
             error={errors.note}
-            hint={noteHint(way, salonTexts(tenant).noteExample)}
+            hint={noteHint(way, texts.noteExample)}
             aside={
               noteLength >= NOTE_COUNTER_FROM ? (
                 <p
