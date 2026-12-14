@@ -46,7 +46,7 @@ Michał wspomniał, że załatwi login do Booksy — wtedy da się pobrać list�
 
 ## Zdjęcia — stan
 
-Wstawione prawdziwe zdjęcia z profilu Booksy (2026-12-14): `salon-hero` (stanowisko przy zasłonach), `salon-fryzjerstwo` (myjnia), `salon-styl` (kącik ze złotym manekinem i plakatem Nouvé), `butik-wnetrze` (torba Nouvé na tle salonu) oraz `efekt-1…8` (wszystkie kolaże „przed i po"). Wygenerowany w OpenArt został tylko `butik-hero`.
+Wstawione prawdziwe zdjęcia z profilu Booksy (2026-12-14): `salon-fryzjerstwo` (myjnia), `salon-styl` (kącik ze złotym manekinem i plakatem Nouvé), `butik-wnetrze` (torba Nouvé na tle salonu) oraz `efekt-1…8` (wszystkie kolaże „przed i po"). Wygenerowane w OpenArt zostały `salon-hero` (prawdziwe zdjęcie stanowiska Michał odrzucił 2026-12-14: słabo wyglądało i ważyło 353 kB) i `butik-hero`.
 
 Odrzucone z profilu: okładka z napisem, zdjęcie drzwi z numerami telefonów (numery nie trafiają do repo), kadry z osobą, zdjęcia usług (grafiki z napisami, materiał producenta, zrzut cudzego Instagrama) i zdjęcia dodane przez klientki do opinii.
 
