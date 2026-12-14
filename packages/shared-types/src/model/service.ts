@@ -47,7 +47,7 @@ export interface ServiceVariant {
   hint?: string;
   /** Co najmniej jeden segment. */
   segments: ServiceSegment[];
-  /** `null` = „cena ustalana w salonie". */
+  /** `null` = „cena ustalana w salonie" (kwota nieznana); `0` = usługa bezpłatna. */
   priceGr: Grosze | null;
   priceType: PriceType;
 }

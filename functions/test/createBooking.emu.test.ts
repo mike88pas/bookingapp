@@ -32,6 +32,7 @@ import {
   refusal,
   request,
   SALON,
+  SERVICES,
   seedSalons,
   TZ,
   WEEKLY,
@@ -206,6 +207,38 @@ describe('udana rezerwacja', () => {
     expect(Object.keys(booking)).not.toContain('clientNote');
     const [client] = await clientsOf();
     expect(Object.keys(client)).not.toContain('email');
+  });
+
+  it('usługa bezpłatna: cena 0 to liczba, nie „brak ceny" — w odpowiedzi, w rezerwacji i przy ponowieniu', async () => {
+    await db()
+      .doc(paths.service(SALON, 'bezplatna'))
+      .set({
+        ...SERVICES.strzyzenie,
+        id: 'bezplatna',
+        name: 'Konsultacja bezpłatna testowa',
+        variants: [
+          { id: 'default', label: 'Standard', segments: [{ kind: 'work', durationMin: 15 }], priceGr: 0, priceType: 'fixed' },
+        ],
+      });
+    const raw = request({ serviceId: 'bezplatna', variantId: 'default' });
+    const response = await book(raw);
+    expect(response.priceGr).toBe(0);
+    expect(response.priceType).toBe('fixed');
+    expect(response.endMin).toBe(hm(10, 15));
+    const [booking] = await bookingsOf();
+    expect(booking.priceGr).toBe(0);
+    expect(booking.priceGr).not.toBeNull();
+    // Ponowienie tego samego żądania odtwarza odpowiedź z zapisanej rezerwacji.
+    const replay = (await call(raw)).response;
+    expect(replay.bookingId).toBe(response.bookingId);
+    expect(replay.priceGr).toBe(0);
+    expect(await countDocs()).toMatchObject({ bookings: 1 });
+  });
+
+  it('`freeCancelMin: 0`: termin samodzielnej zmiany to początek wizyty', async () => {
+    await db().doc(paths.tenant(SALON)).update({ 'bookingLimits.freeCancelMin': 0 });
+    const response = await book(request({ startMin: hm(14) }));
+    expect(response.freeCancelUntilMs).toBe(zonedToInstant(DATE, hm(14), TZ));
   });
 
   it('zwraca preVisitNote usługi i termin bezpłatnego odwołania z limitów salonu', async () => {

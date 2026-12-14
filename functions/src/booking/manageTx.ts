@@ -182,10 +182,12 @@ function freeCancelUntil(booking: StoredBooking, tenant: TenantSettings): number
 /**
  * Why the client cannot change the visit herself, or `null`.
  *
- * TEMPORARY RULE, to be confirmed by the salon (question 19 in
- * docs/model-uslug.md): after `startAt - freeCancelMin` the client can neither
- * cancel nor reschedule online and has to call. A visit booked later than
- * that deadline can therefore never be changed online.
+ * After `startAt - freeCancelMin` the client can neither cancel nor reschedule
+ * online and has to call. A visit booked later than that deadline can
+ * therefore never be changed online. With `freeCancelMin: 0` (Atelier Nouvé,
+ * confirmed by the salon on 2026-12-14) the deadline is the start of the
+ * visit: everything is allowed up to the last millisecond before `startAt`,
+ * and from `startAt` on the reason is `visit_started`.
  */
 function blockedReason(
   booking: StoredBooking,

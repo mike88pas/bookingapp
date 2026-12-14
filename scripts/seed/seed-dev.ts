@@ -3,6 +3,9 @@
  *
  *   npm run seed:dev                 próba na sucho: lista dokumentów, stan bazy, NIC nie zapisuje
  *   npm run seed:dev -- --apply      zapis + odczyt kontrolny
+ *   npm run seed:dev -- --prune      jak próba na sucho + lista starych kategorii i usług do usunięcia
+ *   npm run seed:dev -- --apply --prune   zapis, odczyt kontrolny, usunięcie starych kategorii i usług,
+ *                                         odczyt kontrolny po sprzątaniu
  *
  * Poświadczenia (PowerShell):
  *   $env:GOOGLE_OAUTH_ACCESS_TOKEN = (gcloud auth print-access-token)
@@ -14,11 +17,18 @@
  * `staffPrivate`, `staffSecrets`, klientek, rezerwacji, blokad, dokumentów dni
  * i salonu testowego — patrz `buildDevPlan` w seed-dev-lib.ts.
  *
- * Zapis jest idempotentny (`set` pełnego dokumentu) i niczego nie usuwa: stare
- * kolekcje główne z kwietnia (`availability`, `services`, `trainers`) oraz
- * dokumenty spoza seeda pod `tenants/{tid}` zostają nietknięte. Istniejący
+ * Zapis jest idempotentny (`set` pełnego dokumentu) i sam niczego nie usuwa:
+ * stare kolekcje główne z kwietnia (`availability`, `services`, `trainers`)
+ * oraz dokumenty spoza seeda pod `tenants/{tid}` zostają nietknięte. Istniejący
  * dokument pod ścieżką seeda (np. `tenants/milosz-mma` w starym modelu) jest
  * ZASTĘPOWANY w całości — próba na sucho wypisuje każdy taki przypadek.
+ *
+ * `--prune` usuwa WYŁĄCZNIE dokumenty z `tenants/{tid}/categories` i
+ * `tenants/{tid}/services`, których nie ma w seedzie (stara oferta salonu).
+ * Nigdy personelu, grafików, dokumentów dni, rezerwacji, klientek ani kolekcji
+ * głównych. Jeśli choć jedna rezerwacja salonu wskazuje usuwaną usługę, skrypt
+ * przerywa przed jakimkolwiek zapisem i wypisuje te rezerwacje — zakres
+ * i ograniczenia tej kontroli opisuje `planPrune` w seed-dev-lib.ts.
  *
  * ZABEZPIECZENIE: twarda lista projektów (`ALLOWED_PROJECTS`) i odmowa przy
  * zmiennych emulatora — sprawdzane przed jakimkolwiek połączeniem.
@@ -28,10 +38,9 @@ import {
   buildDevPlan,
   CLOUD_BASE_URL,
   createRestClient,
-  inspect,
   parseArgs,
   printPlan,
-  verify,
+  runSeedDev,
 } from './seed-dev-lib.ts';
 
 const print = (line: string): void => console.log(line);
@@ -56,7 +65,10 @@ async function main(): Promise<void> {
   // Budowa i kontrola danych w pamięci — błąd danych kończy przed połączeniem.
   const plans = buildDevPlan(new Date());
 
-  print(`Projekt: ${projectId}   tryb: ${args.apply ? 'ZAPIS (--apply)' : 'próba na sucho'}`);
+  print(
+    `Projekt: ${projectId}   tryb: ${args.apply ? 'ZAPIS (--apply)' : 'próba na sucho'}` +
+      (args.prune ? ' + sprzątanie starych kategorii i usług (--prune)' : ''),
+  );
   printPlan(plans, print);
 
   const credentials = await accessToken();
@@ -74,26 +86,7 @@ async function main(): Promise<void> {
     accessToken: credentials.token,
   });
 
-  const before = await inspect(client, plans, print);
-  print(
-    `\nIstniejące dokumenty do nadpisania: ${before.overwritten.length}; ` +
-      `stare dokumenty w kolekcjach seeda: ${before.strangers.length}; ` +
-      `podkolekcje spoza zakresu: ${before.otherSubcollections.length}.`,
-  );
-
-  if (!args.apply) {
-    print('\nPróba na sucho: nic nie zapisano. Zapis: npm run seed:dev -- --apply');
-    return;
-  }
-
-  for (const plan of plans) {
-    const written = await client.setAll(plan.docs);
-    print(`\nZapisano ${written} dokumentów pod tenants/${plan.tenantId}.`);
-  }
-  if (!(await verify(client, plans, print))) {
-    throw new Error('Stan bazy po zapisie nie zgadza się z oczekiwanym.');
-  }
-  print('\nSeed dev OK.');
+  await runSeedDev(client, plans, { apply: args.apply, prune: args.prune }, print);
 }
 
 main().catch((error: unknown) => {

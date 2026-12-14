@@ -34,6 +34,7 @@ import {
   refusal,
   request,
   SALON,
+  SERVICES,
   seedSalons,
   TZ,
   WEEKLY,
@@ -269,10 +270,156 @@ describe('getBooking', () => {
     expect((await get(access)).freeCancelUntilMs).toBe(zonedToInstant(DATE, hm(8), TZ));
   });
 
+  it('usługa bezpłatna: odczyt, zmiana terminu i odwołanie zwracają cenę 0, nie null', async () => {
+    await db()
+      .doc(paths.service(SALON, 'bezplatna'))
+      .set({
+        ...SERVICES.strzyzenie,
+        id: 'bezplatna',
+        variants: [
+          { id: 'default', label: 'Standard', segments: [{ kind: 'work', durationMin: 15 }], priceGr: 0, priceType: 'fixed' },
+        ],
+      });
+    const { access } = await booked({ serviceId: 'bezplatna', variantId: 'default' });
+    expect((await get(access)).priceGr).toBe(0);
+    const moved = await reschedule({ ...access, date: DATE, startMin: hm(14) });
+    expect(moved).toMatchObject({ startMin: hm(14), endMin: hm(14, 15), priceGr: 0, priceType: 'fixed' });
+    expect((await bookingsOf())[0].priceGr).toBe(0);
+    expect((await cancel(access)).priceGr).toBe(0);
+  });
+
   it('usunięta usługa nie psuje odczytu (preVisitNote: null)', async () => {
     const { access } = await booked({ serviceId: 'analiza', variantId: 'default', staffId: AGA });
     await db().doc(paths.service(SALON, 'analiza')).delete();
     expect(await get(access)).toMatchObject({ serviceName: 'Analiza testowa', preVisitNote: null });
+  });
+});
+
+// ============================================================
+// Atelier Nouvé (odpowiedź salonu z 2026-12-14): bez kar i przedpłat, klientka
+// odwołuje i przenosi wizytę sama do samego jej początku.
+describe('`freeCancelMin: 0` — zmiana możliwa do początku wizyty', () => {
+  /** Piątek 10:00 w Warszawie — początek wizyty z `booked()`. */
+  const START = zonedToInstant(DATE, hm(10), TZ);
+  const MINUTE = 60_000;
+
+  beforeEach(async () => {
+    await db().doc(paths.tenant(SALON)).update({ 'bookingLimits.freeCancelMin': 0 });
+  });
+
+  it('stan wizyty: wolno do ostatniej milisekundy przed startem, od startu `visit_started`', async () => {
+    const { access } = await booked();
+    const at = async (now: number) => {
+      const s = await get(access, { now });
+      return [s.timing, s.canCancel, s.cancelBlockedReason, s.canReschedule, s.rescheduleBlockedReason];
+    };
+    expect((await get(access)).freeCancelUntilMs).toBe(START);
+    const open = ['upcoming', true, null, true, null];
+    expect(await at(NOW)).toEqual(open);
+    expect(await at(START - 24 * 60 * MINUTE)).toEqual(open);
+    expect(await at(START - 30 * MINUTE)).toEqual(open);
+    expect(await at(START - 1)).toEqual(open);
+    const started = 'visit_started';
+    expect(await at(START)).toEqual(['in_progress', false, started, false, started]);
+    expect(await at(START + 1)).toEqual(['in_progress', false, started, false, started]);
+    expect(await at(START + 45 * MINUTE)).toEqual(['past', false, started, false, started]);
+    // Powód „minął termin odwołania" przy zerze nie występuje nigdy.
+    for (const now of [NOW, START - 1, START, START + 60 * MINUTE]) {
+      expect((await get(access, { now })).cancelBlockedReason).not.toBe('free_cancel_deadline_passed');
+    }
+  });
+
+  it('odwołanie 30 minut przed startem: wizyta odwołana, termin zwolniony', async () => {
+    const { response, access } = await booked();
+    const now = START - 30 * MINUTE;
+    consistencyNow = now;
+    const state = await cancel(access, { now });
+    expect(state).toMatchObject({ status: 'cancelled', cancelledBy: 'client', freeCancelUntilMs: START });
+    const [booking] = await bookingsOf();
+    expect(booking).toMatchObject({ id: response.bookingId, status: 'cancelled', cancelledBy: 'client' });
+    expect((await dayOf(KINGA))?.busy ?? []).toEqual([]);
+    expect((await clientsOf())[0].upcomingBookings).toEqual([]);
+  });
+
+  it('odwołanie milisekundę przed startem przechodzi; w chwili startu i po nim — odmowa bez zmian', async () => {
+    const late = await booked();
+    for (const now of [START, START + 1, START + 20 * MINUTE, START + 24 * 60 * MINUTE]) {
+      expect(await refused(cancel(late.access, { now }))).toEqual({
+        code: 'change_not_allowed',
+        reason: 'visit_started',
+        freeCancelUntilMs: START,
+      });
+    }
+    expect((await bookingsOf())[0].status).toBe('confirmed');
+    expect((await dayOf(KINGA))!.busy).toHaveLength(1);
+
+    consistencyNow = START - 1;
+    expect((await cancel(late.access, { now: START - 1 })).status).toBe('cancelled');
+  });
+
+  it('zmiana terminu 30 minut przed startem: wizyta przeniesiona, potem znów zmienialna do nowego startu', async () => {
+    const { response, access } = await booked();
+    const now = START - 30 * MINUTE; // piątek 9:30
+    consistencyNow = now;
+    // Nowy termin musi spełniać wyprzedzenie 2 h liczone od „teraz": 11:30 jest pierwszym dozwolonym.
+    expect(await refused(reschedule({ ...access, date: DATE, startMin: hm(11, 15) }, { now }))).toMatchObject({
+      code: 'slot_unavailable',
+    });
+    const moved = await reschedule({ ...access, date: DATE, startMin: hm(14) }, { now });
+    const newStart = zonedToInstant(DATE, hm(14), TZ);
+    expect(moved).toMatchObject({
+      bookingId: response.bookingId,
+      status: 'confirmed',
+      date: DATE,
+      startMin: hm(14),
+      endMin: hm(14, 45),
+      freeCancelUntilMs: newStart,
+      canCancel: true,
+      canReschedule: true,
+    });
+    expect((await dayOf(KINGA))!.busy).toEqual([
+      { startMin: hm(14), endMin: hm(14, 45), kind: 'work', ref: response.bookingId },
+    ]);
+
+    // Po starcie NOWEGO terminu: ani zmiana, ani odwołanie.
+    for (const later of [newStart, newStart + 10 * MINUTE]) {
+      expect(await refused(reschedule({ ...access, date: '2027-01-18', startMin: hm(10) }, { now: later }))).toEqual({
+        code: 'change_not_allowed',
+        reason: 'visit_started',
+        freeCancelUntilMs: newStart,
+      });
+      expect(await refused(cancel(access, { now: later }))).toMatchObject({ reason: 'visit_started' });
+    }
+    expect((await bookingsOf())[0]).toMatchObject({ status: 'confirmed', startMin: hm(14) });
+    // Milisekundę przed nowym startem nadal wolno ją przenieść (na inny dzień).
+    consistencyNow = newStart - 1;
+    const again = await reschedule({ ...access, date: '2027-01-18', startMin: hm(10) }, { now: newStart - 1 });
+    expect(again).toMatchObject({ date: '2027-01-18', startMin: hm(10), canCancel: true, canReschedule: true });
+  });
+
+  it('zmiana terminu po starcie wizyty: odmowa, nic się nie zmienia', async () => {
+    const { access } = await booked();
+    for (const now of [START, START + 5 * MINUTE]) {
+      expect(await refused(reschedule({ ...access, date: '2027-01-18', startMin: hm(10) }, { now }))).toEqual({
+        code: 'change_not_allowed',
+        reason: 'visit_started',
+        freeCancelUntilMs: START,
+      });
+    }
+    expect((await bookingsOf())[0]).toMatchObject({ date: DATE, startMin: hm(10), status: 'confirmed' });
+  });
+
+  it('przeniesienie na termin za 22 h zostawia wizytę zmienialną (przy 24 h byłaby zablokowana)', async () => {
+    const { access } = await booked();
+    const moved = await reschedule({ ...access, date: '2027-01-12', startMin: hm(10) });
+    expect(moved).toMatchObject({
+      date: '2027-01-12',
+      canCancel: true,
+      cancelBlockedReason: null,
+      canReschedule: true,
+      rescheduleBlockedReason: null,
+    });
+    expect((await cancel(access)).status).toBe('cancelled');
   });
 });
 

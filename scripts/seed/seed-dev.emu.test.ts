@@ -4,7 +4,7 @@
 // Uruchamianie: `npm run test:functions`.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { atelierNouve, miloszMma } from './seed-data.ts';
-import { buildDevPlan, createRestClient, inspect, verify } from './seed-dev-lib.ts';
+import { buildDevPlan, createRestClient, inspect, planPrune, runSeedDev, verify } from './seed-dev-lib.ts';
 
 const HOST = process.env.FIRESTORE_EMULATOR_HOST ?? '';
 // Własny projekt demo: emulator trzyma dane osobno dla każdego projektu, więc
@@ -110,16 +110,46 @@ describe('seed dev wobec emulatora', () => {
     const nouve = (await readDoc('tenants/atelier-nouve'))!;
     expect(nouve.displayName).toEqual({ stringValue: atelierNouve.tenant.displayName });
     expect(nouve.bookingLimits).toMatchObject({
-      mapValue: { fields: { slotStepMin: { integerValue: '15' }, freeCancelMin: { integerValue: '1440' } } },
+      mapValue: { fields: { slotStepMin: { integerValue: '15' }, freeCancelMin: { integerValue: '0' } } },
     });
 
-    // Liczby i typy przeżyły drogę przez REST: segmenty usługi z koloryzacji.
-    const service = (await readDoc('tenants/atelier-nouve/services/koloryzacja-calosciowa'))!;
-    expect(JSON.stringify(service.variants)).toContain('"kind":{"stringValue":"processing"}');
-    expect(JSON.stringify(service.variants)).toContain('"durationMin":{"integerValue":"45"}');
+    // Liczby i typy przeżyły drogę przez REST: segment, cena i typ ceny usługi.
+    const service = (await readDoc('tenants/atelier-nouve/services/koloryzacja-jednolita'))!;
+    expect(service.variants).toEqual({
+      arrayValue: {
+        values: [
+          {
+            mapValue: {
+              fields: {
+                id: { stringValue: 'default' },
+                label: { stringValue: 'Standard' },
+                segments: {
+                  arrayValue: {
+                    values: [
+                      { mapValue: { fields: { kind: { stringValue: 'work' }, durationMin: { integerValue: '90' } } } },
+                    ],
+                  },
+                },
+                priceGr: { integerValue: '18000' },
+                priceType: { stringValue: 'from' },
+              },
+            },
+          },
+        ],
+      },
+    });
     expect(service.staffIds).toEqual({ arrayValue: { values: [{ stringValue: 'kinga' }] } });
+    // Usługa bezpłatna: cena to liczba 0, nie `null` („cena nieznana").
+    const free = (await readDoc('tenants/atelier-nouve/services/konsultacja-fryzjerska'))!;
+    expect(JSON.stringify(free.variants)).toContain('"priceGr":{"integerValue":"0"}');
+    expect(JSON.stringify(free.variants)).not.toContain('nullValue');
     const weekly = (await readDoc('tenants/atelier-nouve/staff/kinga/availability/weekly'))!;
-    expect(JSON.stringify(weekly.days)).toContain('"startMin":{"integerValue":"540"}');
+    expect(JSON.stringify(weekly.days)).toContain('"startMin":{"integerValue":"480"}');
+    expect((weekly.days as { mapValue: { fields: Record<string, unknown> } }).mapValue.fields.sat).toEqual({
+      arrayValue: {
+        values: [{ mapValue: { fields: { startMin: { integerValue: '480' }, endMin: { integerValue: '780' } } } }],
+      },
+    });
 
     // Nietknięte: stare kolekcje główne, obce podkolekcje, stary dokument w kolekcji seeda.
     for (const path of ['availability/a1', 'services/s1', 'trainers/milosz', 'tenants/milosz-mma/vouchers/v1', 'tenants/milosz-mma/bookings/b1', 'tenants/milosz-mma/services/stara-usluga']) {
@@ -154,6 +184,126 @@ describe('seed dev wobec emulatora', () => {
     const lines: string[] = [];
     expect(await verify(client, plans, (line) => lines.push(line))).toBe(false);
     expect(lines.join('\n')).toContain(`ZLE brak dokumentu: ${victim}`);
+  });
+
+  describe('sprzątanie (--prune)', () => {
+    /** Stara oferta Nouvé (sprzed 2026-12-14) i dane, których sprzątanie nie może ruszyć. */
+    const STALE = [
+      'tenants/atelier-nouve/categories/metamorfozy',
+      'tenants/atelier-nouve/services/podciecie-grzywki',
+      'tenants/atelier-nouve/services/korekta-koloru',
+      'tenants/milosz-mma/services/stara-usluga',
+    ];
+    const KEPT = new Map<string, object>([
+      ['tenants/atelier-nouve/staff/dawna-osoba', { displayName: 'Dawna osoba' }],
+      ['tenants/atelier-nouve/staff/kinga/availability/dodatkowy', { days: {} }],
+      ['tenants/atelier-nouve/staff/kinga/days/2026-12-15', { busy: [] }],
+      ['tenants/atelier-nouve/clients/c1', { name: 'Testowa Alicja' }],
+      ['tenants/atelier-nouve/blocks/x1', { staffId: 'kinga' }],
+      // Rezerwacja usługi, która zostaje w seedzie — niczego nie wstrzymuje.
+      ['tenants/atelier-nouve/bookings/b-zostaje', { serviceId: 'strzyzenie-damskie', status: 'confirmed', date: '2026-12-20' }],
+      ['tenants/inny-salon/services/cudza-usluga', { name: 'Usługa innego salonu' }],
+    ]);
+    const seedOldOffer = async (): Promise<void> => {
+      await client.setAll(LEGACY);
+      await client.setAll(KEPT);
+      await client.setAll(new Map(STALE.map((path) => [path, { name: 'Stary dokument' }] as const)));
+    };
+    const untouched = [...LEGACY.keys(), ...KEPT.keys()].filter((path) => !STALE.includes(path));
+
+    it('samo --prune wypisuje, co by usunęło, i niczego nie zmienia', async () => {
+      await seedOldOffer();
+      const lines: string[] = [];
+      const result = await runSeedDev(client, plans, { apply: false, prune: true }, (line) => lines.push(line));
+      expect(result).toEqual({ written: 0, deleted: [] });
+      const text = lines.join('\n');
+      for (const path of STALE) expect(text).toContain(`DO USUNIĘCIA: ${path}`);
+      expect(lines.filter((line) => line.includes('DO USUNIĘCIA'))).toHaveLength(STALE.length);
+      expect(text).toContain('nic nie zapisano i nic nie usunięto');
+      for (const path of [...STALE, ...untouched]) expect(await readDoc(path), path).not.toBeNull();
+      expect(await readDoc('tenants/atelier-nouve')).toBeNull();
+      expect((await readDoc('tenants/milosz-mma'))!.name).toEqual({ stringValue: 'Stary model' });
+    });
+
+    it('--apply --prune: po zapisie znikają wyłącznie stare kategorie i usługi; ponowny przebieg bez zmian', async () => {
+      await seedOldOffer();
+      for (let round = 0; round < 2; round += 1) {
+        const lines: string[] = [];
+        const result = await runSeedDev(client, plans, { apply: true, prune: true }, (line) => lines.push(line));
+        expect(result.written).toBe(TOTAL);
+        expect([...result.deleted].sort()).toEqual(round === 0 ? [...STALE].sort() : []);
+        expect(lines.join('\n')).not.toContain('ZLE');
+        expect(lines.join('\n')).toContain('Seed dev OK.');
+      }
+      for (const path of STALE) expect(await readDoc(path), path).toBeNull();
+      for (const path of untouched.filter((p) => p !== 'tenants/milosz-mma')) {
+        expect(await readDoc(path), path).not.toBeNull();
+      }
+      // Kolekcje oferty zawierają dokładnie dokumenty seeda.
+      for (const [salon, tid] of [[atelierNouve, 'atelier-nouve'], [miloszMma, 'milosz-mma']] as const) {
+        expect(await client.documentIds(`tenants/${tid}/services`)).toEqual(salon.services.map((s) => s.id).sort());
+        expect(await client.documentIds(`tenants/${tid}/categories`)).toEqual(salon.categories.map((c) => c.id).sort());
+      }
+      // Personel spoza seeda i jego grafik zostają — sprzątanie ich nie dotyczy.
+      expect(await client.documentIds('tenants/atelier-nouve/staff')).toEqual(['aga', 'dawna-osoba', 'kinga']);
+      expect((await planPrune(client, plans, () => undefined)).targets).toEqual([]);
+    });
+
+    it('rezerwacja wskazująca usuwaną usługę przerywa przed zapisem; po jej usunięciu sprzątanie przechodzi', async () => {
+      await seedOldOffer();
+      const blocker = 'tenants/atelier-nouve/bookings/b-stara-usluga';
+      await client.setAll(
+        new Map([
+          [
+            blocker,
+            {
+              serviceId: 'korekta-koloru',
+              status: 'cancelled',
+              date: '2026-12-21',
+              clientName: 'Testowa Żaneta',
+              clientPhone: '+48500000009',
+            },
+          ],
+        ]),
+      );
+      // Zapytanie działa także powyżej limitu 30 wartości filtra `IN`.
+      const many = [...Array.from({ length: 34 }, (_, i) => `nie-ma-${i}`), 'korekta-koloru'];
+      expect(await client.bookingsForServices('atelier-nouve', many)).toEqual([
+        { path: blocker, serviceId: 'korekta-koloru', status: 'cancelled', date: '2026-12-21' },
+      ]);
+      expect(await client.bookingsForServices('milosz-mma', many)).toEqual([]);
+
+      for (const apply of [false, true]) {
+        const lines: string[] = [];
+        const error = await runSeedDev(client, plans, { apply, prune: true }, (line) => lines.push(line)).then(
+          () => null,
+          (e: Error) => e,
+        );
+        expect(error?.message).toMatch(/wstrzymane — nic nie zapisano i nic nie usunięto/);
+        expect(error?.message).toContain(`rezerwacja ${blocker} → usługa korekta-koloru`);
+        // Żadnych danych osobowych w wydruku ani w błędzie.
+        expect(`${lines.join('\n')}\n${error?.message}`).not.toMatch(/Żaneta|500000009/);
+        expect(await readDoc('tenants/atelier-nouve')).toBeNull();
+        for (const path of STALE) expect(await readDoc(path), path).not.toBeNull();
+      }
+
+      const response = await fetch(
+        `http://${HOST}/v1/projects/${PROJECT}/databases/(default)/documents/${blocker}`,
+        { method: 'DELETE', headers: { authorization: 'Bearer owner' } },
+      );
+      expect(response.ok).toBe(true);
+      const result = await runSeedDev(client, plans, { apply: true, prune: true }, () => undefined);
+      expect([...result.deleted].sort()).toEqual([...STALE].sort());
+    });
+
+    it('klient odmawia usunięcia czegokolwiek poza kategoriami i usługami salonu', async () => {
+      await seedOldOffer();
+      for (const path of ['tenants/atelier-nouve/bookings/b-zostaje', 'tenants/atelier-nouve/staff/dawna-osoba', 'services/s1', 'tenants/milosz-mma']) {
+        await expect(client.deletePrunable([STALE[0], path])).rejects.toThrow(/Odmowa usunięcia/);
+        expect(await readDoc(path), path).not.toBeNull();
+      }
+      expect(await readDoc(STALE[0])).not.toBeNull();
+    });
   });
 
   it('lista dokumentów stronicuje (ponad 300 dokumentów w kolekcji)', async () => {

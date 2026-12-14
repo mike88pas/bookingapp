@@ -22,7 +22,10 @@ export interface BookingLimits {
   minLeadMin: number;
   /** Horyzont rezerwacji: ile dni naprzód można rezerwować. */
   horizonDays: number;
-  /** Do ilu minut przed wizytą klientka odwołuje lub zmienia termin sama. */
+  /**
+   * Do ilu minut przed wizytą klientka odwołuje lub zmienia termin sama.
+   * `0` = do samego początku wizyty (Atelier Nouvé); po starcie już nie.
+   */
   freeCancelMin: number;
   /** Limit aktywnych przyszłych rezerwacji na jeden numer telefonu. */
   maxActiveBookingsPerPhone: number;

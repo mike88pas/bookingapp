@@ -4,15 +4,22 @@ import { describe, expect, it } from 'vitest';
 import { atelierNouve, EMULATOR_TEST_SALONS, miloszMma, SALONS } from './seed-data.ts';
 import {
   ALLOWED_PROJECTS,
+  applyPrune,
   assertCloudTarget,
+  assertPruneAllowed,
   buildDevPlan,
   createRestClient,
   encodeFields,
   encodeValue,
   FORBIDDEN_SEGMENTS,
   parseArgs,
+  parsePrunablePath,
+  planPrune,
   printPlan,
+  PRUNABLE_COLLECTIONS,
+  runSeedDev,
 } from './seed-dev-lib.ts';
+import type { BookingRef, RestClient } from './seed-dev-lib.ts';
 
 const NOW = new Date('2026-12-13T10:00:00.000Z');
 
@@ -67,10 +74,23 @@ describe('strażnik projektu', () => {
 
 describe('argumenty', () => {
   it('domyślnie próba na sucho na bookingapp-dev', () => {
-    expect(parseArgs([])).toEqual({ projectId: 'bookingapp-dev', apply: false });
-    expect(parseArgs(['--apply'])).toEqual({ projectId: 'bookingapp-dev', apply: true });
-    expect(parseArgs(['--project', 'x', '--apply'])).toEqual({ projectId: 'x', apply: true });
-    expect(parseArgs(['--project=bookingapp-prod'])).toEqual({ projectId: 'bookingapp-prod', apply: false });
+    expect(parseArgs([])).toEqual({ projectId: 'bookingapp-dev', apply: false, prune: false });
+    expect(parseArgs(['--apply'])).toEqual({ projectId: 'bookingapp-dev', apply: true, prune: false });
+    expect(parseArgs(['--project', 'x', '--apply'])).toEqual({ projectId: 'x', apply: true, prune: false });
+    expect(parseArgs(['--project=bookingapp-prod'])).toEqual({
+      projectId: 'bookingapp-prod',
+      apply: false,
+      prune: false,
+    });
+  });
+
+  it('sprzątanie wymaga jawnego --prune; samo --prune niczego nie zapisuje', () => {
+    expect(parseArgs(['--prune'])).toEqual({ projectId: 'bookingapp-dev', apply: false, prune: true });
+    expect(parseArgs(['--apply', '--prune'])).toEqual({ projectId: 'bookingapp-dev', apply: true, prune: true });
+    expect(parseArgs(['--prune', '--apply'])).toEqual({ projectId: 'bookingapp-dev', apply: true, prune: true });
+    for (const typo of ['--prun', 'prune', '--prune=true', '--delete', '--purge']) {
+      expect(() => parseArgs([typo])).toThrow(/Nieznany argument/);
+    }
   });
 
   it('nieznany argument i brak wartości to błąd (literówka w --apply nie zapisuje po cichu ani nie jest ignorowana)', () => {
@@ -318,5 +338,321 @@ describe('klient REST', () => {
     expect(await client(fetchFn).subcollections('tenants/t')).toEqual(['services', 'staff']);
     expect((calls[0].init.headers as Record<string, string>)['x-goog-user-project']).toBeUndefined();
     expect((calls[1].init.headers as Record<string, string>)['x-goog-user-project']).toBe('bookingapp-dev');
+  });
+});
+
+describe('klient REST — sprzątanie', () => {
+  function fakeFetch(responses: { status: number; body: unknown }[]) {
+    const calls: { url: string; body: unknown }[] = [];
+    const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      const next = responses.shift() ?? { status: 200, body: {} };
+      return new Response(JSON.stringify(next.body), { status: next.status });
+    }) as typeof fetch;
+    return { fetchFn, calls };
+  }
+  const client = (fetchFn: typeof fetch) =>
+    createRestClient({ baseUrl: 'https://firestore.test/v1', projectId: 'bookingapp-dev', accessToken: 'x', fetchFn });
+  const ROOT = 'projects/bookingapp-dev/databases/(default)/documents';
+
+  it('usuwa wyłącznie kategorie i usługi salonu, jednym `commit` z samymi `delete`', async () => {
+    const { fetchFn, calls } = fakeFetch([]);
+    const targets = ['tenants/atelier-nouve/services/stara', 'tenants/atelier-nouve/categories/stara-kat'];
+    expect(await client(fetchFn).deletePrunable(targets)).toBe(2);
+    expect(calls).toEqual([
+      {
+        url: `https://firestore.test/v1/${ROOT}:commit`,
+        body: { writes: targets.map((path) => ({ delete: `${ROOT}/${path}` })) },
+      },
+    ]);
+  });
+
+  it.each([
+    'tenants/atelier-nouve',
+    'tenants/atelier-nouve/staff/kinga',
+    'tenants/atelier-nouve/staff/kinga/availability/weekly',
+    'tenants/atelier-nouve/staff/kinga/days/2026-12-15',
+    'tenants/atelier-nouve/bookings/b1',
+    'tenants/atelier-nouve/clients/c1',
+    'tenants/atelier-nouve/blocks/x',
+    'tenants/atelier-nouve/staffPrivate/kinga',
+    'tenants/atelier-nouve/rateLimits/r1',
+    'tenants/atelier-nouve/services',
+    'tenants/atelier-nouve/services/stara/notatki/n1',
+    'tenants/atelier-nouve/services/',
+    'tenants//services/stara',
+    'tenants/a/b/services/stara',
+    'services/s1',
+    'categories/k1',
+    'availability/a1',
+    'trainers/milosz',
+    'x/tenants/atelier-nouve/services/stara',
+    '',
+  ])('odmawia usunięcia "%s" i nie wysyła żadnego żądania', async (path) => {
+    expect(() => parsePrunablePath(path)).toThrow(/Odmowa usunięcia/);
+    const { fetchFn, calls } = fakeFetch([]);
+    // Jedna zła ścieżka wstrzymuje całą listę, także poprawne pozycje przed nią.
+    await expect(
+      client(fetchFn).deletePrunable(['tenants/atelier-nouve/services/stara', path]),
+    ).rejects.toThrow(/Odmowa usunięcia/);
+    expect(calls).toEqual([]);
+  });
+
+  it('dozwolone kolekcje to dokładnie kategorie i usługi', () => {
+    expect(PRUNABLE_COLLECTIONS).toEqual(['categories', 'services']);
+    expect(parsePrunablePath('tenants/atelier-nouve/services/stara')).toEqual({
+      tenantId: 'atelier-nouve',
+      collection: 'services',
+      id: 'stara',
+    });
+    expect(parsePrunablePath('tenants/milosz-mma/categories/k').collection).toBe('categories');
+  });
+
+  it('rezerwacje usuwanych usług: zapytanie po jednym polu, paczki po 30, bez danych osobowych', async () => {
+    const ids = Array.from({ length: 65 }, (_, i) => `s${i}`);
+    const { fetchFn, calls } = fakeFetch([
+      {
+        status: 200,
+        body: [
+          {
+            document: {
+              name: `${ROOT}/tenants/t/bookings/b1`,
+              fields: {
+                serviceId: { stringValue: 's3' },
+                status: { stringValue: 'cancelled' },
+                date: { stringValue: '2026-12-20' },
+              },
+            },
+            readTime: 'x',
+          },
+        ],
+      },
+      { status: 200, body: [{ readTime: 'x' }] }, // pusty wynik zapytania
+      { status: 200, body: [{ document: { name: `${ROOT}/tenants/t/bookings/b2` } }] },
+    ]);
+    expect(await client(fetchFn).bookingsForServices('t', ids)).toEqual([
+      { path: 'tenants/t/bookings/b1', serviceId: 's3', status: 'cancelled', date: '2026-12-20' },
+      { path: 'tenants/t/bookings/b2', serviceId: '', status: '', date: '' },
+    ]);
+    expect(calls.map((c) => c.url)).toEqual(Array(3).fill(`https://firestore.test/v1/${ROOT}/tenants/t:runQuery`));
+    const queries = calls.map((c) => (c.body as { structuredQuery: Record<string, unknown> }).structuredQuery);
+    expect(
+      queries.map(
+        (q) => (q.where as { fieldFilter: { value: { arrayValue: { values: unknown[] } } } }).fieldFilter.value.arrayValue.values.length,
+      ),
+    ).toEqual([30, 30, 5]);
+    for (const query of queries) {
+      expect(query.from).toEqual([{ collectionId: 'bookings' }]);
+      expect(query.where).toMatchObject({ fieldFilter: { field: { fieldPath: 'serviceId' }, op: 'IN' } });
+      // Jedno pole w filtrze i brak sortowania = bez indeksu złożonego.
+      expect(Object.keys(query).sort()).toEqual(['from', 'limit', 'select', 'where']);
+      expect(query.select).toEqual({
+        fields: [{ fieldPath: 'serviceId' }, { fieldPath: 'status' }, { fieldPath: 'date' }],
+      });
+    }
+  });
+});
+
+describe('sprzątanie (--prune) na bazie w pamięci', () => {
+  const plans = buildDevPlan(NOW);
+  const seedPaths = plans.flatMap((p) => [...p.docs.keys()]);
+
+  /** Wszystko, czego sprzątanie NIE może ruszyć, choć nie ma tego w seedzie. */
+  const UNTOUCHABLE = [
+    'availability/a1',
+    'services/s1',
+    'categories/k1',
+    'trainers/milosz',
+    'tenants/atelier-nouve/staff/dawna-osoba',
+    'tenants/atelier-nouve/staff/dawna-osoba/availability/weekly',
+    'tenants/atelier-nouve/staff/kinga/availability/dodatkowy',
+    'tenants/atelier-nouve/staff/kinga/days/2026-12-15',
+    'tenants/atelier-nouve/bookings/b-seed-service',
+    'tenants/atelier-nouve/clients/c1',
+    'tenants/atelier-nouve/blocks/x1',
+    'tenants/atelier-nouve/staffPrivate/kinga',
+    'tenants/milosz-mma/vouchers/v1',
+    'tenants/inny-salon',
+    'tenants/inny-salon/services/cudza-usluga',
+    'tenants/inny-salon/categories/cudza-kategoria',
+  ];
+  const STALE = [
+    'tenants/atelier-nouve/categories/metamorfozy',
+    'tenants/atelier-nouve/services/podciecie-grzywki',
+    'tenants/atelier-nouve/services/korekta-koloru',
+    'tenants/milosz-mma/services/stara-usluga',
+  ];
+
+  function memory(
+    initial: readonly string[],
+    bookings: BookingRef[] = [],
+    lateBookings: BookingRef[] = [],
+  ) {
+    const docs = new Set(initial);
+    const log: string[] = [];
+    let bookingQueries = 0;
+    const client: RestClient = {
+      async existing(docPaths) {
+        return new Set(docPaths.filter((path) => docs.has(path)));
+      },
+      async subcollections(docPath) {
+        const ids = new Set<string>();
+        for (const path of docs) {
+          if (path.startsWith(`${docPath}/`)) ids.add(path.slice(docPath.length + 1).split('/')[0]);
+        }
+        return [...ids].sort();
+      },
+      async documentIds(collectionPath) {
+        return [...docs]
+          .filter((path) => path.slice(0, path.lastIndexOf('/')) === collectionPath)
+          .map((path) => path.slice(path.lastIndexOf('/') + 1))
+          .sort();
+      },
+      async setAll(map) {
+        for (const path of map.keys()) docs.add(path);
+        log.push(`set ${map.size}`);
+        return map.size;
+      },
+      async bookingsForServices(tenantId, serviceIds) {
+        bookingQueries += 1;
+        // `lateBookings` pojawiają się dopiero po zapisie (rezerwacja w trakcie przebiegu).
+        const visible = log.some((entry) => entry.startsWith('set')) ? [...bookings, ...lateBookings] : bookings;
+        return visible.filter(
+          (b) => b.path.startsWith(`tenants/${tenantId}/bookings/`) && serviceIds.includes(b.serviceId),
+        );
+      },
+      async deletePrunable(docPaths) {
+        for (const path of docPaths) parsePrunablePath(path);
+        for (const path of docPaths) {
+          docs.delete(path);
+          log.push(`delete ${path}`);
+        }
+        return docPaths.length;
+      },
+    };
+    return { client, docs, log, bookingQueries: () => bookingQueries };
+  }
+
+  const silent = (): void => undefined;
+  const booking = (id: string, serviceId: string, tid = 'atelier-nouve'): BookingRef => ({
+    path: `tenants/${tid}/bookings/${id}`,
+    serviceId,
+    status: 'confirmed',
+    date: '2026-12-20',
+  });
+
+  it('plan obejmuje wyłącznie stare kategorie i usługi salonów seeda', async () => {
+    const { client } = memory([...seedPaths, ...UNTOUCHABLE, ...STALE]);
+    const lines: string[] = [];
+    const plan = await planPrune(client, plans, (line) => lines.push(line));
+    expect([...plan.targets].sort()).toEqual([...STALE].sort());
+    expect(plan.blockers).toEqual([]);
+    expect(plan.withSubcollections).toEqual([]);
+    for (const path of STALE) expect(lines.join('\n')).toContain(`DO USUNIĘCIA: ${path}`);
+    expect(lines.filter((line) => line.includes('DO USUNIĘCIA'))).toHaveLength(STALE.length);
+    expect(() => assertPruneAllowed(plan)).not.toThrow();
+  });
+
+  it('baza zgodna z seedem: nic do usunięcia, zapytanie o rezerwacje nie jest wysyłane', async () => {
+    const { client, bookingQueries } = memory(seedPaths);
+    const lines: string[] = [];
+    expect((await planPrune(client, plans, (line) => lines.push(line))).targets).toEqual([]);
+    expect(lines.filter((line) => line.includes('nic do usunięcia'))).toHaveLength(2);
+    expect(bookingQueries()).toBe(0);
+  });
+
+  it('samo --prune (bez --apply) niczego nie zapisuje i niczego nie usuwa', async () => {
+    const initial = [...UNTOUCHABLE, ...STALE];
+    const { client, docs, log } = memory(initial);
+    const lines: string[] = [];
+    const result = await runSeedDev(client, plans, { apply: false, prune: true }, (line) => lines.push(line));
+    expect(result).toEqual({ written: 0, deleted: [] });
+    expect(log).toEqual([]);
+    expect([...docs].sort()).toEqual([...initial].sort());
+    expect(lines.join('\n')).toContain('Sprzątanie (--prune): 4 dokumentów do usunięcia');
+    expect(lines.join('\n')).toContain('nic nie zapisano i nic nie usunięto');
+  });
+
+  it('--apply bez --prune niczego nie usuwa', async () => {
+    const { client, docs, log } = memory([...UNTOUCHABLE, ...STALE]);
+    const result = await runSeedDev(client, plans, { apply: true, prune: false }, silent);
+    expect(result).toEqual({ written: seedPaths.length, deleted: [] });
+    expect(log.filter((entry) => entry.startsWith('delete'))).toEqual([]);
+    for (const path of [...UNTOUCHABLE, ...STALE, ...seedPaths]) expect(docs.has(path), path).toBe(true);
+  });
+
+  it('--apply --prune: usuwa po zapisie dokładnie stare kategorie i usługi, reszta nietknięta', async () => {
+    const { client, docs, log } = memory([...UNTOUCHABLE, ...STALE], [
+      // Rezerwacja usługi, która ZOSTAJE w seedzie, niczego nie wstrzymuje.
+      booking('b-seed-service', 'strzyzenie-damskie'),
+      // Rezerwacja starej usługi w INNYM salonie też nie.
+      booking('b-obca', 'podciecie-grzywki', 'inny-salon'),
+    ]);
+    const lines: string[] = [];
+    const result = await runSeedDev(client, plans, { apply: true, prune: true }, (line) => lines.push(line));
+    expect([...result.deleted].sort()).toEqual([...STALE].sort());
+    expect([...docs].sort()).toEqual([...UNTOUCHABLE, ...seedPaths].sort());
+    // Najpierw wszystkie zapisy, dopiero potem usunięcia.
+    const firstDelete = log.findIndex((entry) => entry.startsWith('delete'));
+    expect(log.slice(0, firstDelete).every((entry) => entry.startsWith('set'))).toBe(true);
+    expect(log.slice(firstDelete).every((entry) => entry.startsWith('delete'))).toBe(true);
+    expect(log.slice(firstDelete).map((entry) => entry.slice('delete '.length)).sort()).toEqual([...STALE].sort());
+    const text = lines.join('\n');
+    expect(text).toContain('Usunięto 4 starych dokumentów');
+    expect(text).toContain('OK  tenants/atelier-nouve/services  32 dokumentów, w seedzie 32');
+    expect(text).toContain('Seed dev OK.');
+    expect(text).not.toContain('ZLE');
+
+    // Ponowne uruchomienie: nic do usunięcia, stan bez zmian.
+    const again = await runSeedDev(client, plans, { apply: true, prune: true }, silent);
+    expect(again.deleted).toEqual([]);
+    expect([...docs].sort()).toEqual([...UNTOUCHABLE, ...seedPaths].sort());
+  });
+
+  it('rezerwacja wskazująca usuwaną usługę przerywa PRZED zapisem — także odwołana', async () => {
+    const blocker: BookingRef = { ...booking('b-stara', 'korekta-koloru'), status: 'cancelled' };
+    for (const apply of [false, true]) {
+      const initial = [...UNTOUCHABLE, ...STALE];
+      const { client, docs, log } = memory(initial, [blocker]);
+      const lines: string[] = [];
+      await expect(
+        runSeedDev(client, plans, { apply, prune: true }, (line) => lines.push(line)),
+      ).rejects.toThrow(
+        /wstrzymane — nic nie zapisano i nic nie usunięto:\n {2}rezerwacja tenants\/atelier-nouve\/bookings\/b-stara → usługa korekta-koloru/,
+      );
+      expect(log).toEqual([]);
+      expect([...docs].sort()).toEqual([...initial].sort());
+      expect(lines.join('\n')).toContain(
+        'WSTRZYMANE: rezerwacja tenants/atelier-nouve/bookings/b-stara (status cancelled, data 2026-12-20) wskazuje usuwaną usługę korekta-koloru',
+      );
+    }
+  });
+
+  it('rezerwacja, która pojawiła się po zapisie, wstrzymuje usuwanie (kontrola powtórzona tuż przed)', async () => {
+    const { client, docs, log } = memory([...STALE], [], [booking('b-nowa', 'podciecie-grzywki')]);
+    await expect(runSeedDev(client, plans, { apply: true, prune: true }, silent)).rejects.toThrow(/wstrzymane/);
+    expect(log.filter((entry) => entry.startsWith('delete'))).toEqual([]);
+    for (const path of STALE) expect(docs.has(path), path).toBe(true);
+  });
+
+  it('stary dokument z podkolekcją nie jest usuwany', async () => {
+    const { client, docs, log } = memory([...STALE, 'tenants/atelier-nouve/services/korekta-koloru/notatki/n1']);
+    const plan = await planPrune(client, plans, silent);
+    expect(plan.withSubcollections).toEqual(['tenants/atelier-nouve/services/korekta-koloru']);
+    await expect(applyPrune(client, plans, silent)).rejects.toThrow(/podkolekcje pod tenants\/atelier-nouve\/services\/korekta-koloru/);
+    expect(log).toEqual([]);
+    expect(docs.size).toBe(STALE.length + 1);
+  });
+
+  it('seed bez dokumentów w kolekcji: odmowa zamiast skasowania całej oferty', async () => {
+    const withoutServices = plans.map((plan) => ({
+      ...plan,
+      collections: new Map([...plan.collections].filter(([collection]) => !collection.endsWith('/services'))),
+    }));
+    const { client, docs, log } = memory(seedPaths);
+    await expect(planPrune(client, withoutServices, silent)).rejects.toThrow(/odmawiam sprzątania/);
+    await expect(applyPrune(client, withoutServices, silent)).rejects.toThrow(/odmawiam sprzątania/);
+    expect(log).toEqual([]);
+    expect(docs.size).toBe(seedPaths.length);
   });
 });

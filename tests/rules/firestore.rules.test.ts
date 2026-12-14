@@ -462,6 +462,23 @@ describe('rola owner: zarządzanie salonem', () => {
     await assertSucceeds(ref.delete());
   });
 
+  it('usługa bezpłatna: wariant z ceną 0 zapisuje się i wraca do anonima jako liczba 0, nie null', async () => {
+    const free = {
+      ...serviceDoc,
+      id: 'usl-bezplatna',
+      variants: [{ ...serviceDoc.variants[0], priceGr: 0, priceType: 'fixed' }],
+    };
+    const ref = d().doc(paths.service(A, 'usl-bezplatna'));
+    await assertSucceeds(ref.set(free));
+    // Zmiana ceny nieznanej (null) na bezpłatną (0) w istniejącej usłudze.
+    await assertSucceeds(d().doc(paths.service(A, 'usl-1')).update({ variants: free.variants }));
+    for (const id of ['usl-bezplatna', 'usl-1']) {
+      const snap = await assertSucceeds(db('anonim').doc(paths.service(A, id)).get());
+      expect(snap.data()?.variants[0].priceGr).toBe(0);
+      expect(snap.data()?.variants[0].priceType).toBe('fixed');
+    }
+  });
+
   it('tworzy, edytuje i usuwa kategorię', async () => {
     const ref = d().doc(paths.category(A, 'kat-nowa'));
     await assertSucceeds(ref.set(categoryDoc));
