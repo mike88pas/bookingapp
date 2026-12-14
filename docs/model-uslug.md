@@ -134,3 +134,31 @@ Powstały po przeglądzie gotowego flow rezerwacji przez Stylistkę QA. Do odpow
 21. Kinga: czy przy rozjaśnianiu (balayage, blond) możesz w czasie działania przyjąć inną klientkę, czy jesteś wtedy zajęta?
 
 Propozycje Stylistki QA, które te pytania rozstrzygną: odwołanie online zawsze do startu wizyty zamiast do 24 h, z oznaczeniem jako późne (1, 2); limit 5 zamiast 3 wizyt na numer (3); starty co 30 minut zamiast co 15 (6); odrost ze strzyżeniem jako osobna usługa (7); połączenie „Pielęgnacji i regeneracji" z „Hair Spa" (8) oraz Analiz, Stylizacji i Metamorfoz w „Styl i wizerunek" (13); balayage i odświeżenie blondu jako jeden segment pracy (9, 21). Bez osobnego pytania w tej turze zostają: bufor po usługach fryzjerskich (pytanie 17 pierwszej tury), czwarty próg długości włosów dla koloru (pytanie 3 pierwszej tury) oraz ceny, o które trzeba poprosić przed startem.
+
+## Odpowiedzi salonu na drugą turę (2026-12-14)
+
+Przekazane przez Michała. Numeracja według wiadomości wysłanej do salonu (pytania wspólne 1–13, Kinga 14–19, Aga 20–21), nie według listy powyżej. Odpowiadała głównie Kinga. Tam, gdzie odpowiedź różni się od `docs/booksy-profil.md`, obowiązuje odpowiedź.
+
+| Nr | Temat | Odpowiedź | Co z tego wynika |
+|---|---|---|---|
+| 1 | Późne odwołanie, nieprzyjście | Nic nie grozi, bez przedpłat; salon prowadzi własną prywatną „czarną listę" | Brak kar w tekstach. Blokada rezerwacji online dla numeru (`onlineBookingBlocked`) potrzebna w panelu (F2) |
+| 2 | Odwołanie | Klientka odwołuje sama | Odwołanie i zmiana online do początku wizyty (`freeCancelMin: 0`) |
+| 3–4 | Limit wizyt i horyzont | Bez limitu wizyt; kalendarz otwarty 6 miesięcy naprzód | `horizonDays: 180`; limit na numer 10 wyłącznie jako bezpiecznik |
+| 5 | Godziny | Wtorek i środa 8–18, pozostałe dni 8–16, sobota 8–13; wizyta musi skończyć się przed zamknięciem | Nowy grafik; reguła „wizyta w całości w godzinach" potwierdzona. Różni się od Booksy — do potwierdzenia, czy to nowe godziny i czy dotyczą Agi |
+| 6 | Początek wizyty | Dowolny | Siatka 15 min zostaje |
+| 7 | Dane klientki | Imię i telefon wystarczą | Bez zmian |
+| 8 | Płatność | Gotówka, BLIK, bez przedpłat | Tekst po rezerwacji |
+| 9 | Odwołania na ostatnią chwilę | SMS albo przez stronę | Numer do SMS-ów nadal niepodany |
+| 10 | Spóźnienie | Najwyżej 10 minut | Tekst po rezerwacji |
+| 11 | Parking | Parking przy ul. Legionów (więcej miejsca) albo pod salonem | Tekst po rezerwacji |
+| 12 | Vouchery | Są, mogą być na stronie; salon przyśle | Czeka na materiały; poza v1 rezerwacji |
+| 13 | Powiadomienia dla salonu | SMS i e-mail, obie | F4 |
+| 14 | Łączenie usług | Nie łączyć usług w jednej rezerwacji. Dodatki (Olaplex Bond, K18, masaż głowy, sauna ozonowa, okazyjna stylizacja) jako notatka przy rezerwacji albo wybór dodatku; lista dodatków ma przyjść | Na razie podpowiedź przy polu wiadomości; wybór dodatków do rozważenia po otrzymaniu listy |
+| 15–16 | Tonowanie | Po rozjaśnianiu jest zawsze w cenie; tonowanie bywa też osobną wizytą (odświeżenie koloru). Opisy usług salon przyśle | Zgodne z cennikiem Booksy |
+| 17 | Czas działania farby | Nie przyjmuje innej klientki w trakcie | Każda usługa to jeden ciągły segment pracy; segmenty „działanie" nieużywane w tym salonie |
+| 18 | Przygotowanie do koloryzacji | Nie pisać | Bez notki przed wizytą przy koloryzacjach |
+| 19 | Alergie, ciąża | Nie uwzględniać; takie klientki dzwonią wcześniej | Bez osobnego pytania; nasz dopisek, żeby nie pisać o zdrowiu w wiadomości, zostaje (ochrona danych) |
+| 20 | Analizy — przygotowanie | Bez makijażu, w prostym ubraniu (legginsy, koszulka albo bluza) | `preVisitNote` przy analizach |
+| 21 | Grupa usług Agi | Jedna grupa ze stylem, analizami i metamorfozami | Jedna kategoria „Styl i wizerunek" |
+
+Nadal czekamy na: numer telefonu salonu do SMS-ów, czasy trwania wizyt (Kinga zapowiedziała własne; do tego czasu czasy z Booksy), opisy usług, listę dodatków, vouchery, potwierdzenie godzin Agi.
