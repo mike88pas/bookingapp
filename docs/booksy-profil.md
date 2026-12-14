@@ -87,6 +87,6 @@ Przypisanie usług do osób jest wnioskiem z nazw grup i opisu profilu, nie pole
 ## Linki i zdjęcia
 
 - Instagram podany w Booksy: `kh.atelier_nouve` — **inny niż na ulotce** (`atelier.nouve`); zapytać, który jest aktualny. Jest też link do Facebooka.
-- Zdjęcia pobrane z publicznego profilu (16 plików: okładka, 5 kolaży „przed i po", logotypy, zdjęcia usług) leżą poza repo, w `Downloads/bookingapp-booksy/`. W podglądzie użyte jest 5 kolaży „przed i po" (`preview/nouve/img/efekt-*.webp`). Przed użyciem na stronie produkcyjnej potwierdzić u salonu zgodę klientek.
-- W profilu nie ma portretów Kingi ani Agi (w miejscu zdjęć osób są logotypy) ani dobrego zdjęcia wnętrza bez napisu.
+- Zdjęcia pobrane z publicznego profilu leżą poza repo: pierwsza partia (16 plików) w `Downloads/bookingapp-booksy/`, pełny zestaw zdjęć salonu i prac (8 zdjęć wnętrz i wejścia, 8 kolaży „przed i po") w `Downloads/bookingapp-booksy-2026-12-14/`. W podglądzie użyte są 4 zdjęcia wnętrz i 8 kolaży (`preview/nouve/img/`). Przed użyciem na stronie produkcyjnej potwierdzić u salonu zgodę klientek i zgodę na zdjęcia wnętrz.
+- W profilu nie ma portretów Kingi ani Agi (w miejscu zdjęć osób są logotypy). Zdjęcie drzwi wejściowych zawiera numery telefonów, więc nie trafia do repo.
 - Logotypy w Booksy („nouvé atelier hair & style", „Aga / personal stylist") różnią się od ulotki — pytanie o obowiązujący znak zostaje.

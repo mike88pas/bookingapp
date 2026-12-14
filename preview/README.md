@@ -46,7 +46,9 @@ Michał wspomniał, że załatwi login do Booksy — wtedy da się pobrać list�
 
 ## Zdjęcia — stan
 
-Wstawione: `salon-hero`, `salon-fryzjerstwo`, `salon-styl`, `butik-hero`, `butik-wnetrze` (wygenerowane przez Michała w OpenArt) oraz `efekt-1…5` (kolaże „przed i po" z profilu Booksy).
+Wstawione prawdziwe zdjęcia z profilu Booksy (2026-12-14): `salon-hero` (stanowisko przy zasłonach), `salon-fryzjerstwo` (myjnia), `salon-styl` (kącik ze złotym manekinem i plakatem Nouvé), `butik-wnetrze` (torba Nouvé na tle salonu) oraz `efekt-1…8` (wszystkie kolaże „przed i po"). Wygenerowany w OpenArt został tylko `butik-hero`.
+
+Odrzucone z profilu: okładka z napisem, zdjęcie drzwi z numerami telefonów (numery nie trafiają do repo), kadry z osobą, zdjęcia usług (grafiki z napisami, materiał producenta, zrzut cudzego Instagrama) i zdjęcia dodane przez klientki do opinii.
 
 Brakuje (widać tła zastępcze): 9 kafli kategorii `kat-*.webp` i 4 produkty `prod-*.webp`. Michał generuje je w OpenArt i zostawia w `Downloads` jako `openart-image_*.png`.
 
@@ -56,7 +58,7 @@ Wstawianie kolejnych:
 3. Sprawdzić zrzuty na 390 px i 1280 px; kadr banera ustawia się przez `background-position` w atrybucie `style` (butik ma `80% 50%`).
 4. Wgrać i sprawdzić adres.
 
-Zdjęcia generowane są ilustracją do podglądu. Na stronie produkcyjnej muszą je zastąpić prawdziwe zdjęcia salonu, prac i rzeczy z butiku; zdjęcia „przed i po" wymagają potwierdzenia zgody klientek. Surowe pliki z Booksy leżą poza repo, w `Downloads/bookingapp-booksy/`.
+Zdjęcia generowane są ilustracją do podglądu. Na stronie produkcyjnej muszą je zastąpić prawdziwe zdjęcia salonu, prac i rzeczy z butiku; zdjęcia „przed i po" wymagają potwierdzenia zgody klientek, a zdjęcia wnętrz — zgody salonu na użycie poza Booksy. Surowe pliki z Booksy leżą poza repo, w `Downloads/bookingapp-booksy/` i `Downloads/bookingapp-booksy-2026-12-14/`.
 
 ## Wgranie
 
