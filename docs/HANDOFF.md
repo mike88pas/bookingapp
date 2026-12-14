@@ -1,19 +1,21 @@
-# HANDOFF — stan dla nowej instancji (2026-12-13, po wdrożeniu Sprintu 2 na dev)
+# HANDOFF — stan dla nowej instancji (2026-12-14, prawdziwa oferta Atelier Nouvé na dev)
 
 ## KOREKTA RÓL 2026-12-13 — zrobione
 Michał poprawił: **Kinga = fryzjerstwo, Aga = styl i moda** (było odwrotnie). Korekta jest wprowadzona wszędzie: `docs/salon-atelier-nouve.md` i podgląd w `3f7ad96`; seed, testy, `docs/model-uslug.md`, `docs/blueprint.md`, `CLAUDE.md` i `.claude/agents/art-director.md` w `9cb8d8e`; dane na `bookingapp-dev` załadowano już z poprawnym przypisaniem. Osobna sesja rozbudowała statyczny podgląd dla salonu (`preview/`, strona salonu + butik Agi w `preview/nouve/butik/`, kanał podglądu `nouve` na Firebase Hosting); nie dotyka aplikacji, reguł ani funkcji. Butik Agi (vintage & premium, stacjonarnie i online) jest poza zakresem v1 rezerwacji. Lista pytań dla salonu z poprawnymi rolami: `docs/lista-dla-salonu.md`.
 
 ## PODGLĄD DLA SALONU I DANE Z BOOKSY — przekazane 2026-12-13
-Sesja budująca statyczny podgląd została zamknięta; dalej prowadzi go ta instancja. **Komplet wytycznych: `preview/README.md`.** Najważniejsze: (1) w `docs/booksy-profil.md` jest prawdziwy cennik salonu (32 usługi z czasem i ceną) i prawdziwe godziny otwarcia — dane startowe aplikacji mają jeszcze usługi przykładowe i stare godziny; (2) podgląd wgrywa się osobnym poleceniem z `preview/`, które nie dotyka funkcji ani reguł; (3) Michał dorzuca zdjęcia z OpenArt do `Downloads` — instrukcja wstawiania w `preview/README.md`; (4) commity podglądu od `65b6e6c` są lokalne, do wypchnięcia.
+Sesja budująca statyczny podgląd jest zamknięta — ta instancja jest jedyna i prowadzi także podgląd; commity podglądu i `docs/booksy-profil.md` są wypchnięte. **Komplet wytycznych: `preview/README.md`.** Najważniejsze: (1) `docs/booksy-profil.md` to źródło cen i czasów 32 usług w danych aplikacji (od `b199342`); godziny w danych pochodzą z odpowiedzi salonu i różnią się od Booksy; (2) podgląd wgrywa się osobnym poleceniem z `preview/`, które nie dotyka funkcji ani reguł; (3) Michał dorzuca zdjęcia z OpenArt do `Downloads` — instrukcja wstawiania w `preview/README.md`.
 
 ## Gdzie jesteśmy
-**Sprint 2 (F1, rdzeń rezerwacji, do 2026-12-23) jest wdrożony na `bookingapp-dev` i rezerwacja działa w chmurze** (2026-12-13). Na dev są: nowe reguły Firestore, indeksy, pięć funkcji w `europe-central2` na Node 24 (`ping`, `createBooking`, `getBooking`, `cancelBooking`, `rescheduleBooking`), hosting z nową aplikacją i dane obu salonów (43 dokumenty). Adres: `https://bookingapp-dev.web.app/b/atelier-nouve` i `/b/milosz-mma`. Wszystko jest wypchnięte: `main` = `origin/main`, ostatni commit `9cb8d8e`.
+**Na `bookingapp-dev` działa prawdziwa oferta Atelier Nouvé** (2026-12-14): 32 usługi w 8 kategoriach z cenami i czasem z Booksy, w tym jedna kategoria „Styl i wizerunek" dla Agi; każda usługa ma jeden wariant i jeden segment pracy, wszystkie rezerwuje się od ręki. Godziny z odpowiedzi salonu: wt. i śr. 8–18; pon., czw., pt. 8–16; sob. 8–13. Reguły: kalendarz na 180 dni, odwołanie i zmiana do początku wizyty, limit 10 wizyt na numer (bezpiecznik). Flow pokazuje ceny stałe, „od" i „Bezpłatnie" oraz blok „Dobrze wiedzieć" (gotówka albo BLIK, spóźnienie do 10 minut, parking przy ul. Legionów). Odpowiedzi salonu: `docs/model-uslug.md`, sekcja „Odpowiedzi salonu na drugą turę (2026-12-14)".
 
-**Zadanie 8 jest w toku, nie zamknięte.** Rezerwację, ponowienie, kolizję, odczyt, zmianę terminu i odwołanie sprawdzono wobec żywych funkcji **przez HTTP**, a stronę w Chromium 375 px tylko w zakresie odczytu (katalog, krok terminu, strona MMA). Brakuje trzech kryteriów: rezerwacji kliknięciami z prawdziwego telefonu, werdyktu Site QA i App Check (wyłączony, czeka na Michała).
+Na dev są: reguły Firestore, indeksy, pięć funkcji w `europe-central2` na Node 24 (`ping`, `createBooking`, `getBooking`, `cancelBooking`, `rescheduleBooking`), hosting i dane obu salonów (53 dokumenty: `atelier-nouve` 45, `milosz-mma` 8). Adres: `https://bookingapp-dev.web.app/b/atelier-nouve` i `/b/milosz-mma`. Wszystko jest wypchnięte: `main` = `origin/main` = `c90d5ed`. Sprint 2 (F1, część 1) trwa do 2026-12-23.
+
+**Zadanie 8 jest w toku, nie zamknięte.** Pełny cykl rezerwacji sprawdzono wobec żywych funkcji **przez HTTP** (2026-12-13 i ponownie 2026-12-14), a stronę w Chromium 375 px na żywym adresie tylko w zakresie odczytu. Frontend Engineer przeszedł kliknięciami trzy rezerwacje i odwołania, ale w emulatorze. Brakuje trzech kryteriów: rezerwacji kliknięciami z prawdziwego telefonu, werdyktu Site QA i App Check (wyłączony, czeka na Michała).
 
 **`bookingapp-prod` jest bez zmian:** aplikacja z kwietnia, `npm run deploy:prod` celowo zablokowany do F4.
 
-**Flow nadaje się do pokazania salonowi, nie prawdziwym klientkom** (werdykt Stylistki QA): brakuje cen, telefonu salonu, potwierdzenia wizyty i treści informacji o danych.
+**Flow nadal nie jest dla prawdziwych klientek.** Ceny już są; brakuje numeru telefonu salonu, potwierdzenia godzin przez salon (różnią się od Booksy, godziny Agi skopiowane z salonu), potwierdzenia wizyty (F4), treści informacji o danych oraz oceny nowego katalogu i tekstów przez Stylistkę QA. Pełna lista odstępstw w danych: backlog, „Odstępstwa w danych salonu i rzeczy do potwierdzenia".
 
 **Nowe ryzyko:** baza Firestore w `bookingapp-dev` i `bookingapp-prod` leży w `nam5` (USA), nie w UE. Dla dev nie blokuje; przed prawdziwymi klientkami baza prod musi powstać na nowo w UE (lokalizacji istniejącej bazy nie da się zmienić).
 
@@ -24,20 +26,20 @@ Sesja budująca statyczny podgląd została zamknięta; dalej prowadzi go ta ins
 4. **Lokalizacja bazy prod** — baza w `nam5` (USA); przed F4 trzeba utworzyć bazę prod w UE. Rekomendacja: tak, razem z włączeniem planu Blaze na prod — dane klientek nie powinny leżeć poza UE.
 5. **Nazwa prawna administratora danych i treść informacji o danych** — dziś strona informacji jest zaślepką, a tekst zgody jest tymczasowy.
 6. **Dopisek przy polu uwagi o danych o zdrowiu** — tymczasowo: „Nie wpisuj tu informacji o zdrowiu ani alergiach — powiedz o nich w salonie."
-7. **Odpowiedzi Kingi i Agi** na 20 pytań pierwszej tury i 21 pytań drugiej tury z `docs/model-uslug.md`, a także ceny usług i telefon salonu. Druga tura ma już poprawne imiona; Michał dostał poprawioną wiadomość 2026-12-13 i przyśle odpowiedzi.
+7. **Od salonu nadal brakuje** (odpowiedzi na drugą turę przyszły 2026-12-14, ceny wzięte z Booksy): numeru telefonu do SMS-ów, potwierdzenia godzin (także Agi), własnych czasów wizyt (Kinga zapowiedziała), opisów usług, listy dodatków, voucherów.
 8. **Domena `ateliernouve.pl` i konto SMSAPI** — sprawy z długim terminem, potrzebne w F4.
 9. **Potwierdzenie ryzyka niezweryfikowanego numeru telefonu do czasu SMS-ów w F4** — przyjęte tymczasowo przez sesję główną (opis w backlogu, „Znane ryzyka i długi").
 
 Punkty 1 i 3 blokują zamknięcie zadania 8. Punkty 5–7 blokują pokazanie flow prawdziwym klientkom, nie blokują pokazania go salonowi. Punkt 4 blokuje start produkcyjny (F4).
 
-Załatwione 2026-12-13: wypchnięcie commitów na `origin/main`, Secret Manager na dev z sekretem `BOOKING_HMAC_KEY`, wdrożenie strony, reguł i danych na dev.
+Załatwione 2026-12-13: wypchnięcie commitów na `origin/main`, Secret Manager na dev z sekretem `BOOKING_HMAC_KEY`, wdrożenie strony, reguł i danych na dev. Załatwione 2026-12-14: odpowiedzi salonu na drugą turę, ceny usług, wypchnięcie commitów podglądu.
 
 ## Co przeczytać, w tej kolejności
-1. `CLAUDE.md` — zasady twarde 1–11, tabela agentów, tabela faz i „Znane wady i długi" (sesja główna aktualizuje je 2026-12-13 do stanu po wdrożeniu; w chwili pisania zmiana była niescommitowana).
+1. `CLAUDE.md` — zasady twarde 1–11, tabela agentów, tabela faz i „Znane wady i długi".
 2. `docs/blueprint.md` — decyzje D1–D8, architektura (punkty 11–16 to ustalenia Sprintu 2), fazy, ryzyka.
 3. `docs/backlog.md` — stan zadań Sprintu 2, „Znane ryzyka i długi", „Czeka na Michała", Dziennik z komendami wdrożenia.
 4. `docs/brief-flow-rezerwacji.md` — brief Art Directora; punkt 12 zawiera decyzje po przeglądzie kroku terminu.
-5. `docs/model-uslug.md` — kształt usług i dwie tury pytań do salonu (20 i 21 pytań).
+5. `docs/model-uslug.md` — kształt usług, dwie tury pytań do salonu i odpowiedzi na drugą turę (2026-12-14); `docs/booksy-profil.md` — cennik i czasy z Booksy.
 6. `packages/shared-types/src/model/` — typy, ścieżki i kontrakty funkcji (`createBooking.ts`, `manageBooking.ts`).
 
 ## Jak uruchomić lokalnie całość
@@ -61,20 +63,32 @@ BOOKING_FUNCTIONS_IN_CLOUD=true npm run deploy:dev      # bash
 # PowerShell: $env:BOOKING_FUNCTIONS_IN_CLOUD = 'true'; npm run deploy:dev
 ```
 - **Każde wdrożenie bez flagi `BOOKING_FUNCTIONS_IN_CLOUD=true` zaproponuje usunięcie funkcji rezerwacji, a z `--force` je usunie.** Nie używać `--force` bez decyzji (usuwa też stare indeksy).
-- Dane salonów na dev: `npm run seed:dev` robi próbę na sucho, zapis dopiero z `-- --apply`. Skrypt nadpisuje istniejące dokumenty.
+- Dane salonów na dev: `npm run seed:dev` robi próbę na sucho, zapis dopiero z `-- --apply`. Skrypt nadpisuje istniejące dokumenty, ale sam niczego nie usuwa.
+- **Po zmianie katalogu usług: `npm run seed:dev -- --prune`** (próba na sucho z listą dokumentów do usunięcia), potem `npm run seed:dev -- --apply --prune`. `--prune` usuwa wyłącznie kategorie i usługi, których nie ma w seedzie, i ma bezpiecznik rezerwacji. Kodu `--prune` nie przejrzał jeszcze Code Reviewer — zawsze najpierw próba na sucho i przeczytanie listy.
 - Po wdrożeniu zawsze: `curl` 200 dla `/b/atelier-nouve` i `/b/milosz-mma` oraz testowa rezerwacja na danych fikcyjnych, z usunięciem rekordów po teście.
 - **Wartości sekretu `BOOKING_HMAC_KEY` nie wolno zmieniać bez planu migracji** — zmiana klucza zmienia identyfikatory kart klientek, a skryptu migracyjnego nie ma.
 
 ## Co robi następna sesja
-1. Sprawdź `git status` i `git log`; dokumenty z tej aktualizacji (`docs/backlog.md`, `docs/HANDOFF.md`) i zmiana sesji głównej w `CLAUDE.md` mogą być niescommitowane.
-2. Domknij otwarte bramki, bo nie zależą od Michała: ponowny przegląd `bc45e2b` przez Code Reviewera (przy okazji zaległe `b80c706` i `b7f2218`), przegląd kodu `seed:dev` z `4fd122c` (skrypt pisze do bazy w chmurze) oraz ocena zrzutów `popr-*` po `8668a57` przez Art Directora.
+1. Sprawdź `git status` i `git log`; dokumenty z tej aktualizacji (`docs/backlog.md`, `docs/HANDOFF.md`) mogą być niescommitowane.
+2. Domknij otwarte bramki, bo nie zależą od Michała: ponowny przegląd `bc45e2b` przez Code Reviewera (przy okazji zaległe `b80c706` i `b7f2218`), przegląd kodu `seed:dev` z `4fd122c` i `b199342` (skrypt pisze do bazy w chmurze i usuwa przez `--prune`), ocena przez Art Directora zrzutów `popr-*` oraz `06-cena-od-dane.png` i `04-analiza-po-rezerwacji.png` (katalog `odpowiedzi-salonu`), ocena nowego katalogu i tekstów przez Stylistkę QA.
 3. Zleć Site QA kontrolę żywego adresu dev (widok telefonu, dostępność, Lighthouse, dane osobowe, przejście rezerwacji kliknięciami) — werdykt jest kryterium zadania 8.
 4. Zadanie 8 zamyka się po: teście z prawdziwego telefonu, werdykcie Site QA i włączeniu App Check. Jeśli App Check nie będzie włączony do 2026-12-23, ta część przechodzi na Sprint 3.
 5. Drobne zadania po wdrożeniu (w backlogu, „F1, część 2"): sprzątanie pięciu starych indeksów i starych kolekcji z kwietnia, sprawdzenie adresu IP w limicie prób, potwierdzenie działania TTL, `predeploy` albo skrypt wdrożenia z flagą, rozpoznanie przeniesienia bazy prod do UE.
 6. Potem planowanie Sprintu 3: domknięcie F1 (pozycje „F1, część 2" z backlogu) i start F2 — panel Kingi i Agi.
-7. Gdy przyjdą odpowiedzi salonu: Backend aktualizuje dane w seedzie (i ładuje je na dev przez `seed:dev`), Stylistka QA robi odbiór flow.
+7. Nowe pozycje z odpowiedzi salonu (backlog, „F1, część 2"): skok o miesiąc w kalendarzu terminów (najpierw Art Director), podpowiedź o dodatkach tylko przy usługach fryzjerskich, wybór dodatków po liście od salonu i decyzji Michała. Do F2: blokada rezerwacji online dla numeru z panelu. Do F4: powiadomienia salonu SMS-em i e-mailem.
+8. Gdy salon dośle czasy wizyt, opisy albo potwierdzi godziny: Backend aktualizuje seed i ładuje go na dev (`seed:dev`, przy zmianie katalogu z `--prune`), Stylistka QA robi odbiór flow.
 
-## Stan zweryfikowany 2026-12-13
+## Stan zweryfikowany 2026-12-14
+Sprawdzone przez PM (tylko odczyt): `git rev-parse HEAD origin/main` → oba `c90d5ed`, `git status --short` puste przed edycją dokumentów; `curl` → 200 dla `/`, `/b/atelier-nouve`, `/b/milosz-mma` na dev; `ENFORCE_APP_CHECK = false` w `functions/src/booking/callables.ts`; opis `--prune` w nagłówku `scripts/seed/seed-dev.ts`.
+
+Sprawdzone przez sesję główną (PM nie powtarzał; komendy w Dzienniku backlogu):
+- Bramki przed commitem: lint 0, typecheck 0, `npm test` 34 pliki / 842 testy, build 0, `functions:build` 0, `test:rules` 264, `test:functions` 5 plików / 227.
+- Dane: `npm run seed:dev -- --apply --prune` zapisał 53 dokumenty (`atelier-nouve` 45, `milosz-mma` 8) i usunął 20 starych przykładowych kategorii i usług Nouvé; odczyt kontrolny: 8 kategorii, 32 usługi.
+- Wdrożenie: `npm run build`, `BOOKING_FUNCTIONS_IN_CLOUD=true npm run deploy:dev -- --non-interactive`, kod 0, pięć funkcji zaktualizowanych.
+- Przez HTTP wobec żywych funkcji (dane fikcyjne): rezerwacja bezpłatnej konsultacji (cena 0 zwrócona jako 0), ponowienie, kolizja, odczyt, zły token, zmiana terminu, odwołanie — zgodnie z oczekiwaniem; rekordy testowe usunięte.
+- Chromium 375 px na żywym adresie: nowy katalog i terminy do 15:45 w poniedziałek. Frontend Engineer: trzy pełne rezerwacje i odwołania kliknięciami w emulatorze; zrzuty w `C:\Users\mikep\Downloads\bookingapp-zrzuty-2026-12-12\odpowiedzi-salonu\`.
+
+## Stan zweryfikowany 2026-12-13 (zapis historyczny — liczby dokumentów i testów zastąpione wyżej)
 Sprawdzone przez PM (tylko odczyt):
 - `git rev-parse main origin/main` → oba `9cb8d8e` (lokalny wskaźnik zdalnej gałęzi, bez `git fetch`); `git status --short` puste przed edycją dokumentów.
 - `curl` → 200 dla `https://bookingapp-dev.web.app/`, `/b/atelier-nouve`, `/b/milosz-mma`.
@@ -89,10 +103,10 @@ Sprawdzone przez sesję główną (PM nie powtarzał; komendy w Dzienniku backlo
 - Reguły na żywo: odczyt bez logowania `rateLimits`, `clients`, `bookings` daje 403; salon, usługi i dokumenty dni 200. Logi funkcji bez imienia i telefonu. Liczniki prób powstają.
 - Chromium 375 px na żywym adresie: katalog Nouvé, krok terminu u Kingi (podcięcie grzywki) i u Agi (analiza kolorystyczna), strona MMA — z danych z chmury. Zrzuty: `C:\Users\mikep\Downloads\bookingapp-zrzuty-2026-12-12\dev-live\`.
 
-Bramki przeglądów (bez zmian od 2026-12-12):
-- Code Reviewer: `6a69288` i `09c9c15` przejrzane, znaleziska naprawione; `bc45e2b` bez ponownego przeglądu; `seed:dev` bez przeglądu.
-- Art Director: części 2 i 3 zaakceptowane z poprawkami; `8668a57` (zrzuty `popr-*`) jeszcze nieoglądany.
-- Stylistka QA: „można pokazać salonowi po poprawkach tekstów (zrobione), nie dla prawdziwych klientek".
+Bramki przeglądów (stan 2026-12-14 — żadna się nie domknęła, zakres urósł):
+- Code Reviewer: `6a69288` i `09c9c15` przejrzane, znaleziska naprawione; `bc45e2b` bez ponownego przeglądu; `seed:dev` łącznie z `--prune` bez przeglądu.
+- Art Director: części 2 i 3 zaakceptowane z poprawkami; `8668a57` (zrzuty `popr-*`) oraz zrzuty `06-cena-od-dane.png` i `04-analiza-po-rezerwacji.png` jeszcze nieoglądane.
+- Stylistka QA: werdykt z 2026-12-12 („można pokazać salonowi, nie dla prawdziwych klientek") dotyczył danych przykładowych; nowego katalogu i tekstów nie oceniała.
 - Site QA: żadnego werdyktu.
 
 ## Czego nie wiemy
@@ -105,7 +119,9 @@ Bramki przeglądów (bez zmian od 2026-12-12):
 - Które podatności z `npm audit` dotyczą kodu wdrażanego — PM nie ma listy.
 - Czy wyzwalacze Firestore v2 działają w `europe-central2` (potrzebne przed F4), zwłaszcza przy bazie w `nam5`.
 - Jak najprościej przenieść bazę prod do UE (nowa baza w projekcie czy nowy projekt) — do rozpoznania.
-- Czasy i ceny usług, progi długości włosów, sobota, wyprzedzenie i termin odwołania — w danych wartości tymczasowe; odpowiedzi salonu jeszcze nie ma.
+- Czy godziny z odpowiedzi salonu zastępują godziny z Booksy i czy dotyczą Agi; jakie będą własne czasy wizyt Kingi (dziś czasy z Booksy, trzy zaokrąglone do 15 min: konsultacja 10→15, Mycie + Stylizacja 40→45, Hair & Head Spa 80→90).
+- Czy „Metamorfoza Atelier Premium" to 800 zł „od" i czy ma być dostępna w sobotę (przy 6 h 30 min nie ma tam terminów); czy metamorfozy robi Aga (wniosek z Booksy).
+- Numer telefonu salonu do SMS-ów, lista dodatków, opisy usług, vouchery — salon nie przysłał.
 
 ## Uwagi
 - **Reguły, aplikację i dane salonu wdraża się razem, nigdy osobno** — na dev i w przyszłości na prod. Na prod nie wdrażać niczego do F4: nowe reguły odcięłyby aplikację z kwietnia, a baza prod leży w USA.
@@ -116,7 +132,7 @@ Bramki przeglądów (bez zmian od 2026-12-12):
 - Odwołanie i zmiana terminu działają dziś tylko po tokenie klientki. Ścieżka personelu z custom claims przechodzi do F2 razem z panelem.
 - Do F4 nie ma SMS-ów ani e-maili: ekran po rezerwacji jest jedynym miejscem z linkiem do wizyty, numer telefonu nie jest weryfikowany, a salon nie dostaje żadnego powiadomienia o nowej rezerwacji.
 - Teksty zależne od salonu są dziś w `src/lib/salonTexts.ts`, nie w dokumencie salonu; w `Model.Service` nie ma pola rodzaju wariantów, więc nagłówek kroku to „Wybierz opcję". Oba długi są w backlogu.
-- Rekomendacje Stylistki QA (odwołanie do startu wizyty, limit 5 wizyt, starty co 30 minut i inne) są pytaniami do salonu, nie decyzjami — nie zmieniać danych ani reguł przed odpowiedzią.
+- Reguły salonu są rozstrzygnięte odpowiedziami z 2026-12-14 (odwołanie do początku wizyty, bez limitu wizyt — 10 to nasz bezpiecznik, siatka 15 min, usług nie łączymy, w czasie działania farby nie ma drugiej klientki). Dodatki są dziś tylko podpowiedzią w polu wiadomości, która pokazuje się też przy usługach Agi.
 - W repo nie ma i nie może być realnych danych klientek.
 - `functions/legacy/` to kod uśpiony (Stripe, Resend, Kalendarz Google); kodu autoryzacji Kalendarza Google nie wolno włączyć w obecnej postaci. Uśpiony kod w `src/themes/cage/dormant/` zostaje na starych typach — zasada twarda 8.
-- W repo bywa więcej niż jedna sesja naraz — przed edycją `docs/` sprawdź `git log` i przeczytaj plik ponownie. `docs/PLAN.md` i `docs/STATE.md` są historyczne.
+- Od 2026-12-14 ta instancja jest jedyna (sesja podglądu zamknięta); mimo to przed edycją `docs/` sprawdź `git log`. `docs/PLAN.md` i `docs/STATE.md` są historyczne.

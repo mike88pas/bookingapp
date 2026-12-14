@@ -67,7 +67,7 @@ npm run test:functions # testy funkcji rezerwacji w emulatorze
 npm run emulators      # emulatory Firebase
 npm run seed:emulator  # dane obu salonów do emulatora (wymaga emulatorów Firestore i Auth)
 npm run dev:emulators  # Vite połączony z emulatorami
-npm run seed:dev       # dane publiczne obu salonów do bookingapp-dev; domyślnie próba na sucho, zapis z -- --apply
+npm run seed:dev       # dane publiczne obu salonów do bookingapp-dev; domyślnie próba na sucho, zapis z -- --apply, usunięcie starych kategorii i usług z -- --apply --prune
 npm run deploy:dev     # firebase deploy --project bookingapp-dev (najpierw npm run build i BOOKING_FUNCTIONS_IN_CLOUD=true)
 npm run deploy:prod    # celowo zablokowane do F4
 ```
@@ -79,7 +79,7 @@ npm run deploy:prod    # celowo zablokowane do F4
 - Teksty dla klientek z polskimi znakami (UTF-8). Wyjątek: treść SMS bez znaków diakrytycznych (koszt). To zastępuje dawną regułę „ASCII w stringach".
 - Region `europe-central2` wszędzie.
 
-## Znane wady i długi (stan 2026-12-13, po wdrożeniu Sprintu 2 na dev)
+## Znane wady i długi (stan 2026-12-14, Sprint 2 na dev z prawdziwą ofertą salonu)
 
 - Na `bookingapp-dev` działają: nowa strona, reguły Firestore, dane obu salonów i funkcje `createBooking`, `getBooking`, `cancelBooking`, `rescheduleBooking` (sekret `BOOKING_HMAC_KEY` w Secret Managerze — wartości nie zmieniać bez planu migracji). Prod serwuje starą wersję z kwietnia.
 - Funkcje rezerwacji wchodzą do paczki chmurowej tylko przy `BOOKING_FUNCTIONS_IN_CLOUD=true` w procesie wdrożenia (PowerShell: `$env:BOOKING_FUNCTIONS_IN_CLOUD = 'true'; npm run deploy:dev`). Deploy bez tej zmiennej zaproponuje ich usunięcie. Hosting nie ma predeploy — przed wdrożeniem uruchom `npm run build`.
