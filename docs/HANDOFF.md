@@ -1,5 +1,14 @@
 # HANDOFF — stan dla nowej instancji (2026-12-14, prawdziwa oferta Atelier Nouvé na dev)
 
+## STAN NA KONIEC SESJI 2026-12-14 — zacznij tutaj
+Sesja zamknięta przez Michała. **Michał wróci z nowymi wytycznymi od Agi i Kingi** — nie zaczynaj nowej pracy przed ich przeczytaniem; wpisz je do `docs/model-uslug.md` (kolejna sekcja odpowiedzi) i dopiero potem zmieniaj dane (`scripts/seed/seed-data.ts`, `npm run seed:dev`).
+
+- Repo: drzewo czyste, `main` = `origin/main` = `bf19cff`. Na `bookingapp-dev` jest wersja z `c90d5ed` (aplikacja, funkcje, dane); późniejsze commity dotyczą tylko dokumentów i podglądu.
+- Podgląd dla salonu (`https://bookingapp-dev--nouve-kh9azsgr.web.app`, kanał `nouve`, wygasa 2027-01-13): od 2026-12-14 prawdziwe zdjęcia z Booksy w sekcjach Fryzjerstwo, Styl & Moda, „Przymierz na miejscu" i 8 kolaży „przed i po". **Baner strony salonu zostaje wygenerowany** — Michał odrzucił prawdziwe zdjęcie (słabo wyglądało, 353 kB). Szczegóły i lista odrzuconych zdjęć: `preview/README.md`.
+- Podgląd pokazuje jeszcze stare godziny z Booksy (10–18), aplikacja nowe z odpowiedzi salonu. Do poprawienia w podglądzie po potwierdzeniu godzin.
+- Wycena dla salonu (rekomendacja przekazana Michałowi, bez jego decyzji): abonament ok. 150 zł netto miesięcznie z limitem SMS-ów, wdrożenie ok. 1500 zł, umowa z powierzeniem danych. Nic nie zostało salonowi wysłane.
+- Czeka na potwierdzenie u salonu: godziny (także Agi), trzy zaokrąglone czasy (konsultacja 15, „Mycie + Stylizacja" 45, „Hair & Head Spa" 90 min), cena „Metamorfozy Atelier Premium", limit 10 wizyt na numer, zgody na zdjęcia wnętrz i kolaże.
+
 ## KOREKTA RÓL 2026-12-13 — zrobione
 Michał poprawił: **Kinga = fryzjerstwo, Aga = styl i moda** (było odwrotnie). Korekta jest wprowadzona wszędzie: `docs/salon-atelier-nouve.md` i podgląd w `3f7ad96`; seed, testy, `docs/model-uslug.md`, `docs/blueprint.md`, `CLAUDE.md` i `.claude/agents/art-director.md` w `9cb8d8e`; dane na `bookingapp-dev` załadowano już z poprawnym przypisaniem. Osobna sesja rozbudowała statyczny podgląd dla salonu (`preview/`, strona salonu + butik Agi w `preview/nouve/butik/`, kanał podglądu `nouve` na Firebase Hosting); nie dotyka aplikacji, reguł ani funkcji. Butik Agi (vintage & premium, stacjonarnie i online) jest poza zakresem v1 rezerwacji. Lista pytań dla salonu z poprawnymi rolami: `docs/lista-dla-salonu.md`.
 
@@ -9,7 +18,7 @@ Sesja budująca statyczny podgląd jest zamknięta — ta instancja jest jedyna 
 ## Gdzie jesteśmy
 **Na `bookingapp-dev` działa prawdziwa oferta Atelier Nouvé** (2026-12-14): 32 usługi w 8 kategoriach z cenami i czasem z Booksy, w tym jedna kategoria „Styl i wizerunek" dla Agi; każda usługa ma jeden wariant i jeden segment pracy, wszystkie rezerwuje się od ręki. Godziny z odpowiedzi salonu: wt. i śr. 8–18; pon., czw., pt. 8–16; sob. 8–13. Reguły: kalendarz na 180 dni, odwołanie i zmiana do początku wizyty, limit 10 wizyt na numer (bezpiecznik). Flow pokazuje ceny stałe, „od" i „Bezpłatnie" oraz blok „Dobrze wiedzieć" (gotówka albo BLIK, spóźnienie do 10 minut, parking przy ul. Legionów). Odpowiedzi salonu: `docs/model-uslug.md`, sekcja „Odpowiedzi salonu na drugą turę (2026-12-14)".
 
-Na dev są: reguły Firestore, indeksy, pięć funkcji w `europe-central2` na Node 24 (`ping`, `createBooking`, `getBooking`, `cancelBooking`, `rescheduleBooking`), hosting i dane obu salonów (53 dokumenty: `atelier-nouve` 45, `milosz-mma` 8). Adres: `https://bookingapp-dev.web.app/b/atelier-nouve` i `/b/milosz-mma`. Wszystko jest wypchnięte: `main` = `origin/main` = `c90d5ed`. Sprint 2 (F1, część 1) trwa do 2026-12-23.
+Na dev są: reguły Firestore, indeksy, pięć funkcji w `europe-central2` na Node 24 (`ping`, `createBooking`, `getBooking`, `cancelBooking`, `rescheduleBooking`), hosting i dane obu salonów (53 dokumenty: `atelier-nouve` 45, `milosz-mma` 8). Adres: `https://bookingapp-dev.web.app/b/atelier-nouve` i `/b/milosz-mma`. Wszystko jest wypchnięte: `main` = `origin/main` = `bf19cff` (stan z końca sesji 2026-12-14). Sprint 2 (F1, część 1) trwa do 2026-12-23.
 
 **Zadanie 8 jest w toku, nie zamknięte.** Pełny cykl rezerwacji sprawdzono wobec żywych funkcji **przez HTTP** (2026-12-13 i ponownie 2026-12-14), a stronę w Chromium 375 px na żywym adresie tylko w zakresie odczytu. Frontend Engineer przeszedł kliknięciami trzy rezerwacje i odwołania, ale w emulatorze. Brakuje trzech kryteriów: rezerwacji kliknięciami z prawdziwego telefonu, werdyktu Site QA i App Check (wyłączony, czeka na Michała).
 
